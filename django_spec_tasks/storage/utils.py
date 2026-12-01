@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from django.core.files import File
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django_service_specs import FileResult, Parameters
@@ -44,13 +45,21 @@ def _swapped(kind: Any, fields: Any, value: Any, swap: Swap, path: str) -> Any:
 
 def save_file_result(run_id: str, result: FileResult) -> dict[str, Any]:
     """Save ``result`` with ``default_storage`` under the run's id, and describe what was saved."""
-    content = result.read()
-    key = default_storage.save(
-        f"django_spec_tasks/{run_id}/{result.filename}", ContentFile(content)
-    )
+    name = f"django_spec_tasks/{run_id}/{result.filename}"
+    stream: Any = result.content
+    if hasattr(stream, "read"):
+        try:
+            key = default_storage.save(name, File(stream))
+        finally:
+            result.close()
+        size = default_storage.size(key)
+    else:
+        content = result.read()
+        key = default_storage.save(name, ContentFile(content))
+        size = len(content)
     return {
         "key": key,
         "filename": result.filename,
         "content_type": result.content_type,
-        "size": len(content),
+        "size": size,
     }

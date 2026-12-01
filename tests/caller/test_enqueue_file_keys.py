@@ -93,6 +93,17 @@ def test_a_file_parameter_takes_a_key_and_nothing_else(
     assert not SpecRun.objects.exists()
 
 
+@pytest.mark.parametrize("unsafe", ["../outside.csv", "/etc/passwd"])
+def test_a_key_storage_refuses_to_look_up_is_refused_naming_its_path(
+    binding: TaskBinding, user: Any, storage: Storage, unsafe: str
+) -> None:
+    with pytest.raises(TypeError) as refused:
+        enqueue(binding, "object_upload", {"meta": {"doc": unsafe}}, actor=user)
+    assert "'meta.doc'" in str(refused.value)
+    assert repr(unsafe) in str(refused.value)
+    assert not SpecRun.objects.exists()
+
+
 @pytest.mark.parametrize(
     ("spec_name", "params"),
     [

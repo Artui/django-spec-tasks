@@ -39,7 +39,9 @@ key = default_storage.save(f"uploads/{upload.name}", upload)
 enqueue(imports, "import_orders", {"attachment": key}, actor=request.user)
 ```
 
-`enqueue` asks `default_storage.exists(key)` for each `file` parameter, at any depth (in an array, in an object, in an array of objects), and refuses a key it does not hold with a `TypeError` naming the path, such as `'rows[1].doc'`. The row stores the key as given. The worker opens it with `default_storage.open(key)` and hands the Validator that `File` in the parameter's place, so the spec reads an opened file exactly as it would an upload; every file it opened is closed once the call and `present` have returned or raised. A key deleted between the enqueue and the run makes the open raise, and the run ends `FAILED`.
+`enqueue` asks `default_storage.exists(key)` for each `file` parameter, at any depth (in an array, in an object, in an array of objects), and refuses a key it does not hold, or one storage refuses to look up (such as `../outside.csv` on `FileSystemStorage`), with a `TypeError` naming the path, such as `'rows[1].doc'`. The row stores the key as given. The worker opens it with `default_storage.open(key)` and hands the Validator that `File` in the parameter's place, so the spec reads an opened file exactly as it would an upload; every file it opened is closed once the call, `present` and the saving of a file result have returned or raised. A key deleted between the enqueue and the run makes the open raise, and the run ends `FAILED`.
+
+`enqueue` checks that a key exists, never whose it is: a view that forwards a key a user sent lets the spec open any file `default_storage` holds. Pass the key your own code saved, or check the caller's claim to it before `enqueue`.
 
 Both directions use `default_storage`: a project whose uploads live elsewhere saves a copy there. Nothing here deletes the key; the upload's lifetime is the project's.
 

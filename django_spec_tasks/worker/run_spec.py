@@ -138,7 +138,10 @@ def _call(run: SpecRun, binding: TaskBinding, spec: Any, principal: Any) -> dict
                     progress=RowProgress(run.pk, run.attempts, using=binding.progress_using),
                     call_context=build_call_context("task", base={"carried": run.carried}),
                 )
-                finished = (result, None if result.kind == "not_found" else present(spec, result))
+                output = None if result.kind == "not_found" else present(spec, result)
+                if isinstance(output, FileResult):
+                    output = {"file": save_file_result(str(run.pk), output)}
+                finished = (result, output)
         finally:
             for file in opened:
                 file.close()
@@ -146,7 +149,7 @@ def _call(run: SpecRun, binding: TaskBinding, spec: Any, principal: Any) -> dict
             raise RuntimeError(
                 "around_run swallowed what the run raised, so there is no result to record."
             )
-        return _ending_of(run, binding, spec, *finished)
+        return _ending_of(binding, spec, *finished)
     except Exception as error:
         return _ending_for(error)
 
@@ -159,13 +162,11 @@ def _opened(key: str, opened: list[File]) -> File:
 
 
 def _ending_of(
-    run: SpecRun, binding: TaskBinding, spec: Any, result: DispatchResult, output: Any
+    binding: TaskBinding, spec: Any, result: DispatchResult, output: Any
 ) -> dict[str, Any]:
     """The columns of a call that returned: its output, or the refusal to store it."""
     if result.kind == "not_found" and isinstance(spec, ServiceSpec):
         return {**_ending_for(ServiceNotFound()), "kind": result.kind}
-    if isinstance(output, FileResult):
-        output = {"file": save_file_result(str(run.pk), output)}
     size = len(_encoded(output).encode())
     if size > binding.max_output_bytes:
         return {

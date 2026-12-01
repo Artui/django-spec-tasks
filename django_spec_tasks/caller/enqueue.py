@@ -4,6 +4,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
+from django.core.exceptions import SuspiciousFileOperation
 from django.core.files import File
 from django.core.files.storage import default_storage
 from django.db import router, transaction
@@ -50,9 +51,9 @@ def enqueue(
     Raises:
         LookupError: The binding's registry holds no spec of that name.
         TypeError: A ``file`` parameter is given something other than a storage key, or
-            a key ``default_storage`` does not hold; ``actor`` is a principal with no
-            primary key (an anonymous user); or ``params`` or the carried values would
-            change on their way through JSON.
+            a key ``default_storage`` does not hold or refuses to look up; ``actor`` is a
+            principal with no primary key (an anonymous user); or ``params`` or the carried
+            values would change on their way through JSON.
         PrincipalUnavailable: ``actor`` is deactivated.
         InvalidArguments: ``params`` do not fit the spec.
         NotPermitted: ``actor`` fails the spec's class-level permissions.
@@ -106,7 +107,13 @@ def _stored_key(value: Any, path: str) -> File:
             f"The file parameter {path!r} takes a storage key, a string, and was given a "
             f"{type(value).__name__}. Save the upload with default_storage and pass its name."
         )
-    if not default_storage.exists(value):
+    try:
+        held = default_storage.exists(value)
+    except SuspiciousFileOperation as error:
+        raise TypeError(
+            f"The file parameter {path!r} names {value!r}, which default_storage refuses: {error}"
+        ) from error
+    if not held:
         raise TypeError(
             f"The file parameter {path!r} names {value!r}, which default_storage does not hold."
         )

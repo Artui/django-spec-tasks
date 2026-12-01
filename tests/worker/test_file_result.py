@@ -5,10 +5,13 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from django.core.files.base import ContentFile
 from django.core.files.storage import Storage
 from django_service_specs import (
     FilePresenter,
     FileResult,
+    Parameter,
+    Parameters,
     SelectorKind,
     SelectorSpec,
     ServiceSpec,
@@ -33,8 +36,8 @@ def _report(content: Any = _PDF, **presenter: Any) -> SelectorSpec:
     )
 
 
-def _ran(make_run: Callable[..., SpecRun], spec: Any, **binding: Any) -> SpecRun:
-    run = make_run(spec, **binding)
+def _ran(make_run: Callable[..., SpecRun], spec: Any, **fields: Any) -> SpecRun:
+    run = make_run(spec, **fields)
     run_spec(str(run.pk))
     run.refresh_from_db()
     return run
@@ -80,8 +83,42 @@ def test_a_file_object_or_chunks_are_saved_whole(
 ) -> None:
     for content in (io.BytesIO(_PDF), iter([_PDF[:100], _PDF[100:]])):
         run = _ran(make_run, _report(content))
+        assert run.output["file"]["size"] == len(_PDF)
         with storage.open(run.output["file"]["key"]) as saved:
             assert saved.read() == _PDF
+
+
+def test_a_file_object_is_streamed_to_storage_and_closed(
+    make_run: Callable[..., SpecRun], storage: Storage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_: Any, **__: Any) -> bytes:
+        raise AssertionError("the file object was read whole into memory")
+
+    monkeypatch.setattr(FileResult, "read", refuse)
+    stream = io.BytesIO(_PDF)
+    run = _ran(make_run, _report(stream))
+    assert run.state == RunState.SUCCEEDED, run.traceback
+    assert run.output["file"]["size"] == len(_PDF)
+    assert stream.closed
+    with storage.open(run.output["file"]["key"]) as saved:
+        assert saved.read() == _PDF
+
+
+def test_a_result_reading_its_input_file_is_saved_before_the_input_closes(
+    make_run: Callable[..., SpecRun], storage: Storage
+) -> None:
+    key = storage.save("uploads/in.csv", ContentFile(b"id\n7\n"))
+    spec = SelectorSpec(
+        kind=SelectorKind.RETRIEVE,
+        selector=lambda attachment: FileResult(attachment, filename="out.csv"),
+        presenter=FilePresenter("text/csv"),
+        permissions=[Unrestricted()],
+        reads=Parameters.of(Parameter("attachment", "file")),
+    )
+    run = _ran(make_run, spec, params={"attachment": key})
+    assert run.state == RunState.SUCCEEDED, run.traceback
+    with storage.open(run.output["file"]["key"]) as saved:
+        assert saved.read() == b"id\n7\n"
 
 
 def test_a_result_naming_itself_keeps_its_name_and_type(
