@@ -46,11 +46,12 @@ orders = TaskBinding(name="orders", registry=order_specs, backend=CeleryBackend(
 Only `name`, `registry` and `backend` are required. The row records the binding's name, so do not rename one
 while it has runs pending.
 
-A run stores its output as JSON, so a spec that presents a file through the kernel's `FilePresenter` cannot
-run in the background. Building a binding whose registry holds one raises `ImproperlyConfigured`, naming the
-spec; a binding reads its registry when built, so a spec registered on it later is refused at `enqueue`
-instead. A spec the kernel's `file_output` itself refuses, such as a file presented by a `LIST` selector,
-fails at construction too, naming the binding and the spec beside the kernel's reason.
+A spec that presents a file through the kernel's `FilePresenter` runs like any other: the worker saves the
+file with `default_storage` and the row keeps its key (see [the worker](worker.md#a-file-result)). A file
+parameter takes a storage key (see [backends](backends.md#a-file-crosses-as-a-storage-key)). A spec the
+kernel's `file_output` refuses, such as a file presented by a `LIST` selector, fails at construction, naming
+the binding and the spec beside the kernel's reason; a binding reads its registry when built, so a spec
+registered on it later is refused at `enqueue` instead.
 
 ## What a caller reads back
 

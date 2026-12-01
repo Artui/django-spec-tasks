@@ -99,6 +99,29 @@ rolls back with it, so the caller reads a clean refusal. Under `atomic=False` th
 says the result was not stored. Output is never truncated.
 The limit is the binding's `max_output_bytes`, which defaults to 1 MiB.
 
+### A file result
+
+A spec whose presenter is a `FilePresenter` (its own, or its output selector's) presents a `FileResult`, and
+the worker saves its bytes with `default_storage` under `django_spec_tasks/<run id>/<filename>`. The output is
+
+```json
+{"file": {"key": "django_spec_tasks/<run id>/report.pdf", "filename": "report.pdf", "content_type": "application/pdf", "size": 10249}}
+```
+
+where `key` is the name storage returned, which it may have changed to keep it unique: open the file with
+`default_storage.open(output["file"]["key"])`. `max_output_bytes` bounds that JSON, never the file. The bytes
+are read whole before they are saved. A selector finding nothing saves nothing and ends `kind="not_found"`.
+
+The file is saved before the terminal write, so a run that then loses its claim, or rolls back under
+`atomic=True`, leaves a saved file no row names. Nothing here deletes a saved file:
+[retention](operating.md#saved-files) is the project's.
+
+### Files a run opened
+
+A `file` parameter's key is opened from `default_storage` before `dispatch`, inside `around_run`, and
+closed once the call and `present` have returned or raised. A key storage no longer holds ends the run
+`FAILED`.
+
 Output a JSON column cannot hold, which is a presenter's bug, ends `FAILED`, as any exception nobody declared
 does. That counts `NaN`, `inf`, a NUL character and half a surrogate pair, which Postgres refuses and SQLite
 mostly stores. A refusal keeps its state however it reads: a message, a traceback and a `code` lose what no text

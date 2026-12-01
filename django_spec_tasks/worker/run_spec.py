@@ -5,11 +5,14 @@ import traceback
 from contextlib import nullcontext
 from typing import Any
 
+from django.core.files import File
+from django.core.files.storage import default_storage
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.utils import timezone
 from django_service_specs import (
     DispatchResult,
+    FileResult,
     PrincipalUnavailable,
     ServiceNotFound,
     ServiceSpec,
@@ -22,6 +25,7 @@ from django_service_specs import (
 from django_spec_tasks.binding.task_binding import TaskBinding
 from django_spec_tasks.models.spec_run import SpecRun
 from django_spec_tasks.models.storable_json import storable_json
+from django_spec_tasks.storage.utils import save_file_result, swap_file_keys
 from django_spec_tasks.types.run_state import RunState
 from django_spec_tasks.version import __version__
 from django_spec_tasks.worker.row_progress import RowProgress
@@ -118,33 +122,50 @@ def _run_claimed(run: SpecRun, binding: TaskBinding, spec: Any) -> None:
 def _call(run: SpecRun, binding: TaskBinding, spec: Any, principal: Any) -> dict[str, Any]:
     """Catches every ``Exception`` from the call, and nothing past it."""
     finished: tuple[DispatchResult, Any] | None = None
+    opened: list[File] = []
     try:
         seam = binding.around_run(run, principal) if binding.around_run else nullcontext()
-        with seam:
-            result = dispatch(
-                spec,
-                principal=principal,
-                arguments=run.params,
-                pool_seeds=binding.pool_seeds,
-                progress=RowProgress(run.pk, run.attempts, using=binding.progress_using),
-                call_context=build_call_context("task", base={"carried": run.carried}),
-            )
-            finished = (result, None if result.kind == "not_found" else present(spec, result))
+        try:
+            with seam:
+                arguments = swap_file_keys(
+                    spec.parameters(), run.params, lambda key, _: _opened(key, opened)
+                )
+                result = dispatch(
+                    spec,
+                    principal=principal,
+                    arguments=arguments,
+                    pool_seeds=binding.pool_seeds,
+                    progress=RowProgress(run.pk, run.attempts, using=binding.progress_using),
+                    call_context=build_call_context("task", base={"carried": run.carried}),
+                )
+                finished = (result, None if result.kind == "not_found" else present(spec, result))
+        finally:
+            for file in opened:
+                file.close()
         if finished is None:
             raise RuntimeError(
                 "around_run swallowed what the run raised, so there is no result to record."
             )
-        return _ending_of(binding, spec, *finished)
+        return _ending_of(run, binding, spec, *finished)
     except Exception as error:
         return _ending_for(error)
 
 
+def _opened(key: str, opened: list[File]) -> File:
+    """``key`` opened from ``default_storage``, kept so the run closes it."""
+    file = default_storage.open(key)
+    opened.append(file)
+    return file
+
+
 def _ending_of(
-    binding: TaskBinding, spec: Any, result: DispatchResult, output: Any
+    run: SpecRun, binding: TaskBinding, spec: Any, result: DispatchResult, output: Any
 ) -> dict[str, Any]:
     """The columns of a call that returned: its output, or the refusal to store it."""
     if result.kind == "not_found" and isinstance(spec, ServiceSpec):
         return {**_ending_for(ServiceNotFound()), "kind": result.kind}
+    if isinstance(output, FileResult):
+        output = {"file": save_file_result(str(run.pk), output)}
     size = len(_encoded(output).encode())
     if size > binding.max_output_bytes:
         return {

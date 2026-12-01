@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+- A spec presenting a file through the kernel's `FilePresenter` is accepted by `TaskBinding` and `enqueue`. The worker saves the `FileResult`'s bytes with `default_storage` under `django_spec_tasks/<run id>/<filename>` and stores `{"file": {"key", "filename", "content_type", "size"}}` as the output, where `key` is the name storage returned. `max_output_bytes` bounds that JSON, never the file. Nothing deletes a saved file: retention is the project's, as `docs/operating.md` says. A file the kernel's `file_output` refuses, such as a list of files, is still refused, naming the binding and the spec.
+- A `file` parameter, at any depth, takes a storage key in place of the `TypeError` that refused the spec. `enqueue` refuses a value that is not a string, or a key `default_storage.exists` denies, with a `TypeError` naming the parameter's path (such as `'rows[1].doc'`), and writes no row. The worker opens each key with `default_storage.open` and hands the Validator the `File` in its place, closing every one after the call; a key gone by then ends the run `FAILED`.
+
 ## [0.2.0] — 2026-11-14
 
 ### Changed

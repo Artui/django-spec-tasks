@@ -17,8 +17,8 @@ Everything that can be refused while the caller is still on the stack is, and a 
 | The call | Raises |
 | --- | --- |
 | a spec name the binding's registry does not hold | `LookupError`, naming the binding and the name |
-| a spec with a `file` parameter, at any depth | `TypeError`, naming the parameter |
-| a spec that presents a file through `FilePresenter`, registered after the binding was built | `ImproperlyConfigured`, naming the spec |
+| a `file` parameter, at any depth, given anything but a string, or a key `default_storage` does not hold | `TypeError`, naming the parameter's path |
+| a spec that presents a list of files, which the kernel's `file_output` refuses, registered after the binding was built | `ImproperlyConfigured`, naming the spec |
 | an `actor` with no primary key, such as `AnonymousUser` | `TypeError`, naming `actor=None` |
 | a deactivated `actor` | `PrincipalUnavailable` |
 | an unknown, missing, mistyped or out-of-choices argument | `InvalidArguments` |
@@ -30,14 +30,18 @@ The check is the kernel's own, run with the binding's `pool_seeds`, so a seed co
 
 **The Validator does not run at enqueue.** A stock one queries, needs the row it acts on, and its answer would not hold by the time a worker ran. The worker runs the whole of it.
 
-### A file cannot cross
+### A file crosses as a storage key
 
-An upload is a live object, and a queue carries JSON. Save it to storage first and declare a parameter that holds its key:
+An upload is a live object, and a queue carries JSON. Save it with `default_storage` first and pass the name it returns where the spec declares the `file` parameter:
 
 ```python
-key = default_storage.save(name, upload)
-enqueue(imports, "import_orders", {"upload_key": key}, actor=request.user)
+key = default_storage.save(f"uploads/{upload.name}", upload)
+enqueue(imports, "import_orders", {"attachment": key}, actor=request.user)
 ```
+
+`enqueue` asks `default_storage.exists(key)` for each `file` parameter, at any depth (in an array, in an object, in an array of objects), and refuses a key it does not hold with a `TypeError` naming the path, such as `'rows[1].doc'`. The row stores the key as given. The worker opens it with `default_storage.open(key)` and hands the Validator that `File` in the parameter's place, so the spec reads an opened file exactly as it would an upload; every file it opened is closed once the call and `present` have returned or raised. A key deleted between the enqueue and the run makes the open raise, and the run ends `FAILED`.
+
+Both directions use `default_storage`: a project whose uploads live elsewhere saves a copy there. Nothing here deletes the key; the upload's lifetime is the project's.
 
 ### What JSON would change
 
