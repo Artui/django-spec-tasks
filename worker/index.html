@@ -419,6 +419,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The result">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-file-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A file result
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#files-a-run-opened" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files a run opened
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -610,6 +638,34 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="The result">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-file-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A file result
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#files-a-run-opened" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files a run opened
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -831,6 +887,26 @@ with <code>{"size": ..., "limit": ...}</code> in <code>refusal_detail</code>, an
 rolls back with it, so the caller reads a clean refusal. Under <code>atomic=False</code> the work stands, and the state
 says the result was not stored. Output is never truncated.
 The limit is the binding's <code>max_output_bytes</code>, which defaults to 1 MiB.</p>
+<h3 id="a-file-result">A file result<a class="headerlink" href="#a-file-result" title="Permanent link">&para;</a></h3>
+<p>A spec whose presenter is a <code>FilePresenter</code> (its own, or its output selector's) presents a <code>FileResult</code>, and
+the worker saves its bytes with <code>default_storage</code> under <code>django_spec_tasks/&lt;run id&gt;/&lt;filename&gt;</code>. The output is</p>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span><span class="nt">"file"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"django_spec_tasks/&lt;run id&gt;/report.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nt">"filename"</span><span class="p">:</span><span class="w"> </span><span class="s2">"report.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nt">"content_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"application/pdf"</span><span class="p">,</span><span class="w"> </span><span class="nt">"size"</span><span class="p">:</span><span class="w"> </span><span class="mi">10249</span><span class="p">}}</span>
+</span></code></pre></div>
+<p>where <code>key</code> is the name storage returned, which it may have changed to keep it unique: open the file with
+<code>default_storage.open(output["file"]["key"])</code>. <code>max_output_bytes</code> bounds that JSON, never the file. Content
+that is a file object is handed to storage as it is and closed after, and its <code>size</code> is what storage reports;
+<code>bytes</code> or an iterable of chunks is read whole first. The save runs inside <code>around_run</code>, before a <code>file</code>
+parameter's file is closed, so a result reading its own input saves; a slow or failing storage write is
+therefore held inside <code>around_run</code>, and inside the run's transaction under <code>atomic=True</code>, where a failure
+ends the run <code>FAILED</code> and rolls the work back. A selector finding nothing saves nothing and ends
+<code>kind="not_found"</code>.</p>
+<p>The file is saved before the terminal write, so a run that then loses its claim, or rolls back under
+<code>atomic=True</code>, leaves a saved file no row names. Nothing here deletes a saved file:
+<a href="../operating/#saved-files">retention</a> is the project's.</p>
+<h3 id="files-a-run-opened">Files a run opened<a class="headerlink" href="#files-a-run-opened" title="Permanent link">&para;</a></h3>
+<p>A <code>file</code> parameter's key is opened from <code>default_storage</code> before <code>dispatch</code>, inside <code>around_run</code>, and
+closed once the call, <code>present</code> and the saving of a file result have returned or raised. A key storage no
+longer holds ends the run <code>FAILED</code>.</p>
 <p>Output a JSON column cannot hold, which is a presenter's bug, ends <code>FAILED</code>, as any exception nobody declared
 does. That counts <code>NaN</code>, <code>inf</code>, a NUL character and half a surrogate pair, which Postgres refuses and SQLite
 mostly stores. A refusal keeps its state however it reads: a message, a traceback and a <code>code</code> lose what no text

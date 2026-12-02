@@ -1321,8 +1321,10 @@ so none is carried.</p>
 <p><code>actor</code> is required. <code>None</code> is the declared system run, which a spec admits or
 refuses by its own permissions; leaving it out is a <code>TypeError</code>, so an unauthenticated
 call cannot become a system run by omission.</p>
-<p>The Validator does not run here. A stock one queries, needs the row it acts on, and its
-answer would not hold by the time a worker ran.</p>
+<p>A <code>file</code> parameter takes the key of a file <code>default_storage</code> holds, at any depth,
+and the worker hands the Validator that file opened. The Validator does not run here.
+A stock one queries, needs the row it acts on, and its answer would not hold by the
+time a worker ran.</p>
 
 
     <p><span class="doc-section-title">Returns:</span></p>
@@ -1373,9 +1375,10 @@ answer would not hold by the time a worker ran.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The spec takes a <code>file</code> parameter; <code>actor</code> is a principal with no
-primary key (an anonymous user); or <code>params</code> or the carried values would
-change on their way through JSON.</p>
+                <p>A <code>file</code> parameter is given something other than a storage key, or
+a key <code>default_storage</code> does not hold or refuses to look up; <code>actor</code> is a
+principal with no primary key (an anonymous user); or <code>params</code> or the carried
+values would change on their way through JSON.</p>
               </div>
             </td>
           </tr>
@@ -1415,8 +1418,8 @@ change on their way through JSON.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The spec presents a file, which a run cannot store; or a
-parameter collides with one of the binding's pool seeds.</p>
+                <p>The spec presents a list of files, which no transport
+serves; or a parameter collides with one of the binding's pool seeds.</p>
               </div>
             </td>
           </tr>
@@ -1528,9 +1531,9 @@ imports a model: that is what keeps this class importable before the app registr
 is ready.</p>
 <p>Constructing one registers it under its name, since a worker has only the name a
 row recorded. Autodiscovery of each installed app's <code>spec_tasks</code> module is what
-makes every binding known in a worker that imported Django. A spec presenting a
-file is refused here, and at <code>enqueue</code> for one registered later: a run stores
-JSON, never a file.</p>
+makes every binding known in a worker that imported Django. A file the kernel says
+no transport serves (a list of files) is refused here, and at <code>enqueue</code> for a spec
+registered later; a single file is saved to <code>default_storage</code> by the worker.</p>
 
 
 <p><span class="doc-section-title">Attributes:</span></p>

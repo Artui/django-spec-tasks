@@ -466,6 +466,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#saved-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saved files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#admin" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -637,6 +648,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#saved-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saved files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#admin" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -791,6 +813,12 @@ for an id that is not that binding's.</p>
 <p>Deletes runs in a terminal state that finished more than the given number of days ago, in batches. It
 never deletes a <code>PENDING</code> or <code>RUNNING</code> row, however old. There is no default age, so the argument is
 required: how long to keep a run is the project's decision.</p>
+<h2 id="saved-files">Saved files<a class="headerlink" href="#saved-files" title="Permanent link">&para;</a></h2>
+<p>A run of a spec presenting a file saves it with <code>default_storage</code> under <code>django_spec_tasks/&lt;run id&gt;/</code>, and
+the row's <code>output["file"]["key"]</code> names it. Nothing in this package deletes one: neither the prune, which
+removes rows, nor a run that rolls back or loses its claim after saving. How long to keep a saved file is
+the project's decision, as with rows: delete it with <code>default_storage.delete(key)</code> when its row goes, or
+expire the prefix in the storage itself. The same holds for an upload passed to a <code>file</code> parameter by key.</p>
 <h2 id="admin">Admin<a class="headerlink" href="#admin" title="Permanent link">&para;</a></h2>
 <p><code>SpecRun</code> is registered read-only. Nobody adds, changes or deletes a run, and there are no actions
 (an admin action skips the change permission). The list shows state, spec, binding, actor, attempts
