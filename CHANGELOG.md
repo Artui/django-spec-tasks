@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-01
+
+### Changed
+- A spec presenting a file through the kernel's `FilePresenter` is accepted by `TaskBinding` and `enqueue`. The worker saves the `FileResult`'s bytes with `default_storage` under `django_spec_tasks/<run id>/<filename>` and stores `{"file": {"key", "filename", "content_type", "size"}}` as the output, where `key` is the name storage returned. `max_output_bytes` bounds that JSON, never the file. A file object is streamed to storage and closed; bytes or chunks are read whole. The save runs inside `around_run`, before the run's input files close, so a result that reads its input saves. Nothing deletes a saved file: retention is the project's, as `docs/operating.md` says. A file the kernel's `file_output` refuses, such as a list of files, is still refused, naming the binding and the spec.
+- A `file` parameter, at any depth, takes a storage key in place of the `TypeError` that refused the spec. `enqueue` refuses a value that is not a string, a key `default_storage.exists` denies, or one it refuses to look up (a `SuspiciousFileOperation`, such as `../x`), with a `TypeError` naming the parameter's path (such as `'rows[1].doc'`), and writes no row. The worker opens each key with `default_storage.open` and hands the Validator the `File` in its place, closing every one after the call; a key gone by then ends the run `FAILED`.
+
 ## [0.2.0] — 2026-11-14
 
 ### Changed
@@ -32,6 +38,7 @@
 - `SpecRun` is registered read-only in the admin: no add, change, delete or actions; `params`, `carried` and `output` are hidden, and refused as URL lookups, unless a subclass sets `show_payloads`.
 - A page on composing with django-domain-events with no import in either direction: an event starting a run, a service firing inside a run, a run finishing and firing an event, and a delayed run, built on `carry=`, `around_run=` and `on_finish=`; it states the one-database condition, that a replay is a new run, attribution against authorization, and why a run is not a delivery.
 
-[Unreleased]: https://github.com/Artui/django-spec-tasks/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-tasks/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Artui/django-spec-tasks/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Artui/django-spec-tasks/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Artui/django-spec-tasks/compare/v0.0.0...v0.1.0

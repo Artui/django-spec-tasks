@@ -55,10 +55,6 @@ REFUSALS = [
     pytest.param("open", OPEN, "deactivated", PrincipalUnavailable, "", id="deactivated"),
     pytest.param("gated", OPEN, "nobody", NotPermitted, "", id="gated-system-run"),
     pytest.param("open", OPEN, "anonymous", TypeError, "actor=None", id="anonymous"),
-    pytest.param("upload", {}, "user", TypeError, "attachment", id="file"),
-    pytest.param("uploads", {}, "user", TypeError, "attachments", id="file-array"),
-    pytest.param("nested_upload", {}, "user", TypeError, "rows.doc", id="file-in-rows"),
-    pytest.param("object_upload", {}, "user", TypeError, "meta.doc", id="file-in-fields"),
     pytest.param("open", {"order": "7", "note": (1, 2)}, "user", TypeError, "'note'", id="tuple"),
     pytest.param("open", {"order": "7", "note": b"raw"}, "user", TypeError, "'note'", id="bytes"),
     pytest.param(
@@ -139,14 +135,6 @@ class TestARefusalWritesNothing:
         with pytest.raises(TypeError, match="actor"):
             enqueue(binding, "open", OPEN)  # ty: ignore[missing-argument]
         assert SpecRun.objects.count() == 0
-
-    @pytest.mark.django_db
-    def test_a_file_is_refused_before_the_principal_is_looked_at(
-        self, binding: TaskBinding
-    ) -> None:
-        # Both answers are TypeErrors; the message says which one answered.
-        with pytest.raises(TypeError, match="file parameter"):
-            enqueue(binding, "upload", {}, actor=AnonymousUser())
 
     @pytest.mark.django_db
     def test_a_param_that_json_would_change_is_refused_after_the_kernel_has_looked(

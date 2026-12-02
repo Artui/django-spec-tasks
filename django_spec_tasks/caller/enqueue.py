@@ -1,21 +1,24 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from typing import Any
 
+from django.core.exceptions import SuspiciousFileOperation
+from django.core.files import File
+from django.core.files.storage import default_storage
 from django.db import router, transaction
 from django_service_specs import (
-    Parameters,
     build_call_context,
     check_call,
     kernel_spec,
 )
 
 from django_spec_tasks.binding.task_binding import TaskBinding
-from django_spec_tasks.binding.utils import refuse_file_result
+from django_spec_tasks.binding.utils import refuse_unservable_file
 from django_spec_tasks.models.spec_run import SpecRun
 from django_spec_tasks.models.storable_json import storable_json
+from django_spec_tasks.storage.utils import swap_file_keys
 from django_spec_tasks.types.run_state import RunState
 
 
@@ -37,34 +40,31 @@ def enqueue(
     refuses by its own permissions; leaving it out is a ``TypeError``, so an unauthenticated
     call cannot become a system run by omission.
 
-    The Validator does not run here. A stock one queries, needs the row it acts on, and its
-    answer would not hold by the time a worker ran.
+    A ``file`` parameter takes the key of a file ``default_storage`` holds, at any depth,
+    and the worker hands the Validator that file opened. The Validator does not run here.
+    A stock one queries, needs the row it acts on, and its answer would not hold by the
+    time a worker ran.
 
     Returns:
         The run's id, as a string. A backend that carries a task id is given this one.
 
     Raises:
         LookupError: The binding's registry holds no spec of that name.
-        TypeError: The spec takes a ``file`` parameter; ``actor`` is a principal with no
-            primary key (an anonymous user); or ``params`` or the carried values would
-            change on their way through JSON.
+        TypeError: A ``file`` parameter is given something other than a storage key, or
+            a key ``default_storage`` does not hold or refuses to look up; ``actor`` is a
+            principal with no primary key (an anonymous user); or ``params`` or the carried
+            values would change on their way through JSON.
         PrincipalUnavailable: ``actor`` is deactivated.
         InvalidArguments: ``params`` do not fit the spec.
         NotPermitted: ``actor`` fails the spec's class-level permissions.
-        ImproperlyConfigured: The spec presents a file, which a run cannot store; or a
-            parameter collides with one of the binding's pool seeds.
+        ImproperlyConfigured: The spec presents a list of files, which no transport
+            serves; or a parameter collides with one of the binding's pool seeds.
     """
     registered = binding.registry.get(spec_name)
     if registered is None:
         raise LookupError(f"Binding {binding.name!r} has no spec named {spec_name!r}.")
     spec = registered.spec
-    refuse_file_result(binding.name, spec_name, spec)
-
-    for path in _file_parameters(kernel_spec(spec).parameters()):
-        raise TypeError(
-            f"Spec {spec_name!r} takes a file parameter, {path!r}, which cannot cross to a "
-            "worker. Save the upload to storage and declare a parameter holding its key."
-        )
+    refuse_unservable_file(binding.name, spec_name, spec)
 
     if actor is not None and getattr(actor, "pk", None) is None:
         raise TypeError(
@@ -75,10 +75,11 @@ def enqueue(
     carried = dict(binding.carry(actor)) if binding.carry is not None else {}
     _require_json_round_trip(carried, "carried value")
 
+    checked = swap_file_keys(kernel_spec(spec).parameters(), params, _stored_key)
     check_call(
         spec,
         principal=actor,
-        arguments=params,
+        arguments=checked,
         pool_seeds=binding.pool_seeds,
         call_context=build_call_context("task", base={"carried": carried}),
     )
@@ -99,15 +100,24 @@ def enqueue(
     return run_id
 
 
-def _file_parameters(parameters: Parameters, prefix: str = "") -> Iterator[str]:
-    """The dotted path of every ``file`` parameter, however deeply it is nested."""
-    for parameter in parameters:
-        path = f"{prefix}{parameter.name}"
-        if parameter.type == "file" or parameter.items == "file":
-            yield path
-        for nested in (parameter.items, parameter.fields):
-            if isinstance(nested, Parameters):
-                yield from _file_parameters(nested, f"{path}.")
+def _stored_key(value: Any, path: str) -> File:
+    """A stand-in ``File`` for the shape check, once ``value`` is a key storage holds."""
+    if not isinstance(value, str):
+        raise TypeError(
+            f"The file parameter {path!r} takes a storage key, a string, and was given a "
+            f"{type(value).__name__}. Save the upload with default_storage and pass its name."
+        )
+    try:
+        held = default_storage.exists(value)
+    except SuspiciousFileOperation as error:
+        raise TypeError(
+            f"The file parameter {path!r} names {value!r}, which default_storage refuses: {error}"
+        ) from error
+    if not held:
+        raise TypeError(
+            f"The file parameter {path!r} names {value!r}, which default_storage does not hold."
+        )
+    return File(None, name=value)
 
 
 def _require_json_round_trip(values: Mapping[str, Any], label: str) -> None:

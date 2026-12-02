@@ -121,25 +121,10 @@ def _file_registry() -> SpecRegistry:
 
 
 @pytest.mark.parametrize("spec_name", ["report", "export"])
-def test_a_spec_presenting_a_file_is_refused_naming_it_and_why(spec_name: str) -> None:
+def test_a_spec_presenting_a_file_is_accepted(spec_name: str) -> None:
     registry = _file_registry().subset("plain", spec_name)
-    with pytest.raises(ImproperlyConfigured) as refused:
-        TaskBinding(name="files", registry=registry, backend=_NoQueue())
-    assert f"'files' cannot run spec {spec_name!r}" in str(refused.value)
-    assert "file results are not stored by runs" in str(refused.value)
-
-
-def test_a_refused_binding_is_not_registered() -> None:
-    with pytest.raises(ImproperlyConfigured):
-        TaskBinding(name="files", registry=_file_registry(), backend=_NoQueue())
-    assert TaskBinding.named("files") is None
-
-
-def test_a_spec_with_a_json_presenter_is_accepted() -> None:
-    binding = TaskBinding(
-        name="json", registry=_file_registry().subset("plain"), backend=_NoQueue()
-    )
-    assert TaskBinding.named("json") is binding
+    binding = TaskBinding(name="files", registry=registry, backend=_NoQueue())
+    assert TaskBinding.named("files") is binding
 
 
 def test_a_file_the_kernel_refuses_is_refused_naming_the_binding_and_the_spec() -> None:

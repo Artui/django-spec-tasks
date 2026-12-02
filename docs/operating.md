@@ -109,6 +109,14 @@ Deletes runs in a terminal state that finished more than the given number of day
 never deletes a `PENDING` or `RUNNING` row, however old. There is no default age, so the argument is
 required: how long to keep a run is the project's decision.
 
+## Saved files
+
+A run of a spec presenting a file saves it with `default_storage` under `django_spec_tasks/<run id>/`, and
+the row's `output["file"]["key"]` names it. Nothing in this package deletes one: neither the prune, which
+removes rows, nor a run that rolls back or loses its claim after saving. How long to keep a saved file is
+the project's decision, as with rows: delete it with `default_storage.delete(key)` when its row goes, or
+expire the prefix in the storage itself. The same holds for an upload passed to a `file` parameter by key.
+
 ## Admin
 
 `SpecRun` is registered read-only. Nobody adds, changes or deletes a run, and there are no actions
