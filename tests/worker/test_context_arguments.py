@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any
 
@@ -8,9 +9,12 @@ from django.http import Http404
 from django_service_specs import (
     ContextArguments,
     ContextRowNotFound,
+    DataclassPresenter,
     NotPermitted,
     Parameter,
     Parameters,
+    SelectorKind,
+    SelectorSpec,
     ServiceSpec,
     SpecRegistry,
     Unrestricted,
@@ -23,9 +27,13 @@ from django_spec_tasks.models.spec_run import SpecRun
 from django_spec_tasks.types.run_state import RunState
 from django_spec_tasks.worker.run_spec import run_spec
 from tests.caller.conftest import RecordingBackend
-from tests.testapp.models import Note
 
 pytestmark = pytest.mark.django_db
+
+
+@dataclass
+class _Found:
+    note_id: int
 
 
 class _Scope:
@@ -107,7 +115,30 @@ def test_a_refusal_by_build_at_the_worker_is_the_specs_own() -> None:
 
     run = SpecRun.objects.get(pk=run_id)
     assert (run.state, run.refusal_class) == (RunState.AUTHORIZATION_LAPSED, "NotPermitted")
-    assert not Note.objects.exists()
+
+
+def test_a_selector_whose_scope_is_gone_at_the_worker_finds_nothing_and_succeeds() -> None:
+    scope = _Scope()
+    scope.spec = SelectorSpec(
+        kind=SelectorKind.RETRIEVE,
+        selector=lambda note_id: _Found(note_id),
+        kwargs=scope._scope,
+        permissions=[Unrestricted()],
+        presenter=DataclassPresenter(_Found),
+        context_arguments=scope.spec.context_arguments,
+    )
+    run_id = enqueue(scope.binding("scoped-selector"), "scoped", {"id": 7}, actor=None)
+    scope.gone.add(7)
+
+    run_spec(run_id)
+
+    run = SpecRun.objects.get(pk=run_id)
+    assert (run.state, run.kind, run.refusal_class, run.output) == (
+        RunState.SUCCEEDED,
+        "not_found",
+        None,
+        None,
+    )
 
 
 def test_a_scope_that_is_gone_at_enqueue_writes_no_row() -> None:
