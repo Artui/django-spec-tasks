@@ -56,7 +56,8 @@ def enqueue(
             values would change on their way through JSON.
         PrincipalUnavailable: ``actor`` is deactivated.
         InvalidArguments: ``params`` do not fit the spec.
-        NotPermitted: ``actor`` fails the spec's class-level permissions.
+        ContextRowNotFound: The spec's context arguments name a scope that does not exist.
+        NotPermitted: ``actor`` fails the spec's class-level permissions, or its ``build`` refuses.
         ImproperlyConfigured: The spec presents a list of files, which no transport
             serves; or a parameter collides with one of the binding's pool seeds.
     """

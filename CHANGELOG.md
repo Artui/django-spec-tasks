@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-18
+
+### Changed
+
+- **Requires `django-service-specs>=0.47.0`** (from 0.33.0). `ContextRowNotFound`, which `enqueue`
+  now raises where it raised a plain `ServiceNotFound` for a missing scope, ends a run `REFUSED`
+  as its base does, and a test holds it. No other change in the kernel's 0.34.0 to 0.47.0 asks
+  anything of this package.
+
+### Documentation
+
+- **A spec with `context_arguments` runs in the worker.** Its arguments are stored with the run,
+  the worker asks `build` again for a view of its own, and a refusal there is recorded as the
+  spec's own. A test runs one end to end, and the worker page says so.
+
 ## [0.3.0] — 2026-12-01
 
 ### Changed
@@ -38,7 +53,8 @@
 - `SpecRun` is registered read-only in the admin: no add, change, delete or actions; `params`, `carried` and `output` are hidden, and refused as URL lookups, unless a subclass sets `show_payloads`.
 - A page on composing with django-domain-events with no import in either direction: an event starting a run, a service firing inside a run, a run finishing and firing an event, and a delayed run, built on `carry=`, `around_run=` and `on_finish=`; it states the one-database condition, that a replay is a new run, attribution against authorization, and why a run is not a delivery.
 
-[Unreleased]: https://github.com/Artui/django-spec-tasks/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-tasks/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Artui/django-spec-tasks/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Artui/django-spec-tasks/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Artui/django-spec-tasks/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Artui/django-spec-tasks/compare/v0.0.0...v0.1.0

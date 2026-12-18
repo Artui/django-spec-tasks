@@ -28,6 +28,15 @@ returns no result: whether a run may run again is read from the row.
 The call is a task call: `call_transport(call_context)` reads `"task"`, and whatever `carry` recorded at
 enqueue is at `call_context["carried"]`, where a `PoolSeeds` resolver can read it.
 
+A spec that reads its scope off a view declares the kernel's `context_arguments`, and runs here as it does
+elsewhere. The arguments are parameters of the spec, so they are stored in the row's `params` like any
+other, and a view cannot cross a process: the worker asks the spec's `build` again, with the row's
+arguments and its own `call_context`, and the view it makes is the one a provider reads. A scope gone
+by then ends a service spec's run `REFUSED` with `refusal_class` `ServiceNotFound` and `kind="not_found"`,
+and a selector's `SUCCEEDED` with `kind="not_found"` and no output, as a selector finding nothing does. A `build`
+that refuses the actor ends it `AUTHORIZATION_LAPSED`, as any check does. At `enqueue` a scope that does
+not exist raises the kernel's `ContextRowNotFound`, and writes no row.
+
 ## The transaction
 
 | Spec | What wraps what |

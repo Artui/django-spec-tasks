@@ -41,9 +41,9 @@ dependencies = [
     # not. 4.2 also gives ``transaction.on_commit(robust=True)``, which enqueue
     # relies on so a broker down at commit cannot cancel a later callback.
     "django>=4.2",
-    # The first kernel release with ``file_output``, which a binding asks of
-    # each spec so one presenting a file is refused before its first run.
-    "django-service-specs>=0.33.0",
+    # 0.47.0 adds ``ContextRowNotFound`` to ``REFUSALS``, which
+    # ``tests/worker/test_run_state_for.py`` decides by name.
+    "django-service-specs>=0.47.0",
 ]
 
 [project.optional-dependencies]
@@ -158,7 +158,7 @@ skip-magic-trailing-comma = false
 root = ["./django_spec_tasks"]
 
 [tool.bumpversion]
-current_version = "0.3.0"
+current_version = "0.4.0"
 allow_dirty = false
 commit = false
 tag = false
