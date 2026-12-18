@@ -753,6 +753,14 @@ returns no result: whether a run may run again is read from the row.</p>
 </ol>
 <p>The call is a task call: <code>call_transport(call_context)</code> reads <code>"task"</code>, and whatever <code>carry</code> recorded at
 enqueue is at <code>call_context["carried"]</code>, where a <code>PoolSeeds</code> resolver can read it.</p>
+<p>A spec that reads its scope off a view declares the kernel's <code>context_arguments</code>, and runs here as it does
+elsewhere. The arguments are parameters of the spec, so they are stored in the row's <code>params</code> like any
+other, and a view cannot cross a process: the worker asks the spec's <code>build</code> again, with the row's
+arguments and its own <code>call_context</code>, and the view it makes is the one a provider reads. A scope gone
+by then ends a service spec's run <code>REFUSED</code> with <code>refusal_class</code> <code>ServiceNotFound</code> and <code>kind="not_found"</code>,
+and a selector's <code>SUCCEEDED</code> with <code>kind="not_found"</code> and no output, as a selector finding nothing does. A <code>build</code>
+that refuses the actor ends it <code>AUTHORIZATION_LAPSED</code>, as any check does. At <code>enqueue</code> a scope that does
+not exist raises the kernel's <code>ContextRowNotFound</code>, and writes no row.</p>
 <h2 id="the-transaction">The transaction<a class="headerlink" href="#the-transaction" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
