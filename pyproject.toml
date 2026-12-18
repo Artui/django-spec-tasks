@@ -43,7 +43,7 @@ dependencies = [
     "django>=4.2",
     # The first kernel release with ``file_output``, which a binding asks of
     # each spec so one presenting a file is refused before its first run.
-    "django-service-specs>=0.33.0",
+    "django-service-specs>=0.47.0",
 ]
 
 [project.optional-dependencies]

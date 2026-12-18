@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Requires `django-service-specs>=0.47.0`** (from 0.33.0). `ContextRowNotFound`, which `enqueue`
+  now raises where it raised a plain `ServiceNotFound` for a missing scope, ends a run `REFUSED`
+  as its base does, and a test holds it. No other change in the kernel's 0.34.0 to 0.47.0 asks
+  anything of this package.
+
+### Documentation
+
+- **A spec with `context_arguments` runs in the worker.** Its arguments are stored with the run,
+  the worker asks `build` again for a view of its own, and a refusal there is recorded as the
+  spec's own. A test runs one end to end, and the worker page says so.
+
 ## [0.3.0] — 2026-12-01
 
 ### Changed
