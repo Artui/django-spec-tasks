@@ -17,9 +17,12 @@
   - a callable whose signature cannot be read, such as `dict`, which failed in the worker: wrap it
     in a function;
   - an optional read over a keyword that requires it, which **ran when the value was sent**: mark
-    the read `required=True`, or give the keyword a default;
+    the read `required=True` and drop any `default` it declares, or give the keyword a default;
   - an array read with no `items` over a keyword annotated with its element, such as `list[int]`,
     which **ran**: declare `items`.
+
+  A `progress_reporter` is held to the same rules, and one at fault **ran** where a synchronous run
+  never reported.
 - **`enqueue` makes the same check for a spec registered after the binding was built**, before any
   row is written.
 - **Requires `django-service-specs>=0.49.0`** (from 0.47.0), the first release whose `check_seeds`
