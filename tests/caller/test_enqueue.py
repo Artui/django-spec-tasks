@@ -15,8 +15,12 @@ from django_service_specs import (
     DEFAULT_POOL_SEEDS,
     InvalidArguments,
     NotPermitted,
+    Parameter,
+    Parameters,
     PrincipalUnavailable,
+    ServiceSpec,
     SpecRegistry,
+    Unrestricted,
     build_call_context,
     check_call,
 )
@@ -184,17 +188,61 @@ class TestARefusalWritesNothing:
         assert SpecRun.objects.count() == 0
 
 
+def _needs_tenant(*, tenant: str) -> None: ...
+
+
 class TestTheSeedsAreTheBindings:
     @pytest.mark.django_db
-    def test_a_parameter_a_seed_occupies_is_refused_at_enqueue_as_the_worker_would(
+    def test_a_late_spec_s_parameter_a_seed_occupies_is_refused_naming_the_binding_and_the_spec(
         self, backend: RecordingBackend, tenant_seeds: Any, user: Any
     ) -> None:
-        seeded = TaskBinding(
-            name="seeded", registry=build_registry(), backend=backend, pool_seeds=tenant_seeds
+        late = SpecRegistry()
+        seeded = TaskBinding(name="seeded", registry=late, backend=backend, pool_seeds=tenant_seeds)
+        reads = Parameters.of(Parameter("tenant", "string"))
+        late.register(
+            "scoped",
+            ServiceSpec(service=lambda **_: None, permissions=[Unrestricted()], reads=reads),
         )
-        with pytest.raises(ImproperlyConfigured, match="tenant"):
-            enqueue(seeded, "tenant_scoped", {"tenant": "x"}, actor=user)
+        with pytest.raises(ImproperlyConfigured) as refused:
+            enqueue(seeded, "scoped", {"tenant": "x"}, actor=user)
+        assert "TaskBinding 'seeded' cannot run spec 'scoped'" in str(refused.value)
+        assert "['tenant']" in str(refused.value)
         assert SpecRun.objects.count() == 0
+        assert backend.sent == []
+
+    @pytest.mark.django_db
+    def test_a_late_spec_s_keyword_nothing_fills_is_refused_before_any_row(
+        self,
+        binding: TaskBinding,
+        backend: RecordingBackend,
+        user: Any,
+        django_assert_num_queries: Callable[..., Any],
+        django_capture_on_commit_callbacks: Callable[..., Any],
+    ) -> None:
+        # ``check_call`` admits this one, so only ``check_seeds`` can answer it.
+        binding.registry.register(
+            "unfilled", ServiceSpec(service=_needs_tenant, permissions=[Unrestricted()])
+        )
+        with (
+            django_capture_on_commit_callbacks(execute=True) as callbacks,
+            django_assert_num_queries(0),
+            pytest.raises(ImproperlyConfigured) as refused,
+        ):
+            enqueue(binding, "unfilled", {}, actor=user)
+        assert "TaskBinding 'enqueue-tests' cannot run spec 'unfilled'" in str(refused.value)
+        assert "['tenant']" in str(refused.value)
+        assert callbacks == []
+        assert SpecRun.objects.count() == 0
+        assert backend.sent == []
+
+    @pytest.mark.django_db
+    def test_a_late_spec_s_keyword_the_binding_s_seed_fills_is_enqueued(
+        self, backend: RecordingBackend, tenant_seeds: Any, user: Any
+    ) -> None:
+        late = SpecRegistry()
+        seeded = TaskBinding(name="seeded", registry=late, backend=backend, pool_seeds=tenant_seeds)
+        late.register("filled", ServiceSpec(service=_needs_tenant, permissions=[Unrestricted()]))
+        assert enqueue(seeded, "filled", {}, actor=user)
 
     @pytest.mark.django_db
     def test_the_same_spec_enqueues_under_the_default_seeds(

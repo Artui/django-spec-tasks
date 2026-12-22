@@ -18,15 +18,23 @@ Everything that can be refused while the caller is still on the stack is, and a 
 | --- | --- |
 | a spec name the binding's registry does not hold | `LookupError`, naming the binding and the name |
 | a `file` parameter, at any depth, given anything but a string, or a key `default_storage` does not hold | `TypeError`, naming the parameter's path |
-| a spec that presents a list of files, which the kernel's `file_output` refuses, registered after the binding was built | `ImproperlyConfigured`, naming the spec |
+| a spec registered after the binding was built that the binding would have refused (below) | `ImproperlyConfigured`, naming the binding and the spec |
 | an `actor` with no primary key, such as `AnonymousUser` | `TypeError`, naming `actor=None` |
 | a deactivated `actor` | `PrincipalUnavailable` |
 | an unknown, missing, mistyped or out-of-choices argument | `InvalidArguments` |
 | a principal the spec's class-level permissions refuse | `NotPermitted` |
-| a parameter named like one of the binding's pool seeds | `ImproperlyConfigured` |
 | a parameter or carried value that JSON would change, or that a JSON column cannot hold (`NaN`, `inf`, a NUL character, half a surrogate pair) | `TypeError`, naming the key |
 
-The check is the kernel's own, run with the binding's `pool_seeds`, so a seed collision is refused here exactly as the worker would refuse it. Nothing it grants crosses to the worker: the worker checks again.
+The check of the call is the kernel's own, run with the binding's `pool_seeds`. Nothing it grants crosses to the worker: the worker checks again.
+
+### A spec no run could serve
+
+Some specs fail whatever the call, and `TaskBinding` refuses them where it is built, naming the binding and the spec:
+
+- one the kernel's `check_seeds` refuses under the binding's `pool_seeds`, such as a parameter named like a registered seed, a keyword of the service nothing fills, or a Validator field named `request` or `view`;
+- one that presents a list of files, which the kernel's `file_output` refuses.
+
+A binding is usually built in a `spec_tasks` module, so the project fails at startup rather than at a call. A refused binding is not registered. The seeds are the binding's, so a spec one binding refuses may be sound on another. A spec registered on the registry after the binding was built is checked by `enqueue`, before any row is written.
 
 **The Validator does not run at enqueue.** A stock one queries, needs the row it acts on, and its answer would not hold by the time a worker ran. The worker runs the whole of it.
 

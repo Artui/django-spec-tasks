@@ -1,13 +1,17 @@
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError, fields
+from dataclasses import FrozenInstanceError, dataclass, fields
 from datetime import timedelta
+from typing import Any
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django_service_specs import (
     DEFAULT_POOL_SEEDS,
+    DataclassValidator,
     FilePresenter,
+    Parameter,
+    Parameters,
     SelectorKind,
     SelectorSpec,
     ServiceSpec,
@@ -143,3 +147,64 @@ def test_a_file_the_kernel_refuses_is_refused_naming_the_binding_and_the_spec() 
     assert "TaskBinding 'lists' cannot run spec 'reports'" in str(refused.value)
     assert "presents a list of rows" in str(refused.value)
     assert TaskBinding.named("lists") is None
+
+
+def _needs_tenant(*, tenant: str) -> None: ...
+
+
+def _any(**_: Any) -> None: ...
+
+
+_TENANT_SEEDS = DEFAULT_POOL_SEEDS.extend(tenant=lambda **_: "acme")
+
+
+def _registry(spec: ServiceSpec) -> SpecRegistry:
+    registry = SpecRegistry()
+    registry.register("plain", ServiceSpec(service=lambda: None, permissions=[Unrestricted()]))
+    registry.register("scoped", spec)
+    return registry
+
+
+def test_a_parameter_named_like_a_registered_seed_is_refused_naming_the_binding_and_the_spec() -> (
+    None
+):
+    reads = Parameters.of(Parameter("tenant", "string"))
+    registry = _registry(ServiceSpec(service=_any, permissions=[Unrestricted()], reads=reads))
+    with pytest.raises(ImproperlyConfigured) as refused:
+        TaskBinding(name="seeded", registry=registry, backend=_NoQueue(), pool_seeds=_TENANT_SEEDS)
+    assert "TaskBinding 'seeded' cannot run spec 'scoped'" in str(refused.value)
+    assert "['tenant']" in str(refused.value)
+    assert TaskBinding.named("seeded") is None
+    # The same spec is sound on a mount that registers no such seed, under the name left free.
+    binding = TaskBinding(name="seeded", registry=registry, backend=_NoQueue())
+    assert TaskBinding.named("seeded") is binding
+
+
+def test_a_keyword_only_a_registered_seed_fills_is_refused_without_the_seed() -> None:
+    registry = _registry(ServiceSpec(service=_needs_tenant, permissions=[Unrestricted()]))
+    TaskBinding(name="seeded", registry=registry, backend=_NoQueue(), pool_seeds=_TENANT_SEEDS)
+    with pytest.raises(ImproperlyConfigured) as refused:
+        TaskBinding(name="unseeded", registry=registry, backend=_NoQueue())
+    assert "TaskBinding 'unseeded' cannot run spec 'scoped'" in str(refused.value)
+    assert "['tenant']" in str(refused.value)
+    assert TaskBinding.named("unseeded") is None
+
+
+@dataclass
+class _NamedLikeTheCall:
+    request: str
+
+
+def test_a_validator_field_named_like_the_call_s_request_is_refused() -> None:
+    # What the kernel floor buys: before 0.49.0 the field was taken from the caller.
+    registry = _registry(
+        ServiceSpec(
+            service=_any,
+            permissions=[Unrestricted()],
+            validator=DataclassValidator(_NamedLikeTheCall),
+        )
+    )
+    with pytest.raises(ImproperlyConfigured) as refused:
+        TaskBinding(name="floor", registry=registry, backend=_NoQueue())
+    assert "TaskBinding 'floor' cannot run spec 'scoped'" in str(refused.value)
+    assert "request" in str(refused.value)

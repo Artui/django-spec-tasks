@@ -8,7 +8,7 @@ from typing import Any, ClassVar
 
 from django_service_specs import DEFAULT_POOL_SEEDS, PoolSeeds, SpecRegistry, resolve_principal
 
-from django_spec_tasks.binding.utils import refuse_unservable_file
+from django_spec_tasks.binding.utils import refuse_unrunnable_spec
 from django_spec_tasks.types.task_backend import TaskBackend
 
 
@@ -23,9 +23,13 @@ class TaskBinding:
 
     Constructing one registers it under its name, since a worker has only the name a
     row recorded. Autodiscovery of each installed app's ``spec_tasks`` module is what
-    makes every binding known in a worker that imported Django. A file the kernel says
-    no transport serves (a list of files) is refused here, and at ``enqueue`` for a spec
-    registered later; a single file is saved to ``default_storage`` by the worker.
+    makes every binding known in a worker that imported Django.
+
+    A spec no run could serve is refused here with ``ImproperlyConfigured``, and at
+    ``enqueue`` when it is registered later: one the kernel's ``check_seeds`` refuses
+    under ``pool_seeds`` (a parameter named like a seed, a keyword nothing fills), or
+    one presenting a file no transport serves (a list of files). A single file is saved
+    to ``default_storage`` by the worker.
 
     Attributes:
         name: Recorded on every row, so it must not change while runs are pending.
@@ -33,8 +37,8 @@ class TaskBinding:
         backend: Where a run's code executes.
         resolve_actor: Turns a row's ``actor_pk`` into the principal. Raises
             ``PrincipalUnavailable`` for anyone who may no longer act.
-        pool_seeds: The same set at enqueue and in the worker, so the prelude's seed
-            check agrees between them.
+        pool_seeds: The same set here, at enqueue and in the worker, so the seed checks
+            agree between them.
         lease: How long a claimed run may take. Sized to the binding's longest run: a
             worker past it is refused at its terminal write.
         grace: How long a ``PENDING`` row waits, from the last time a backend was asked for
@@ -80,7 +84,7 @@ class TaskBinding:
                 "a binding by name, so two of one name could not be told apart."
             )
         for entry in self.registry.all():
-            refuse_unservable_file(self.name, entry.name, entry.spec)
+            refuse_unrunnable_spec(self.name, entry.name, entry.spec, self.pool_seeds)
         TaskBinding._registered[self.name] = self
 
     @classmethod

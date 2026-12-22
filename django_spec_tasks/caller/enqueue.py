@@ -15,7 +15,7 @@ from django_service_specs import (
 )
 
 from django_spec_tasks.binding.task_binding import TaskBinding
-from django_spec_tasks.binding.utils import refuse_unservable_file
+from django_spec_tasks.binding.utils import refuse_unrunnable_spec
 from django_spec_tasks.models.spec_run import SpecRun
 from django_spec_tasks.models.storable_json import storable_json
 from django_spec_tasks.storage.utils import swap_file_keys
@@ -58,14 +58,15 @@ def enqueue(
         InvalidArguments: ``params`` do not fit the spec.
         ContextRowNotFound: The spec's context arguments name a scope that does not exist.
         NotPermitted: ``actor`` fails the spec's class-level permissions, or its ``build`` refuses.
-        ImproperlyConfigured: The spec presents a list of files, which no transport
-            serves; or a parameter collides with one of the binding's pool seeds.
+        ImproperlyConfigured: A spec registered after the binding was built is one the
+            binding would have refused: it presents a list of files, or the kernel's
+            ``check_seeds`` refuses it under the binding's pool seeds.
     """
     registered = binding.registry.get(spec_name)
     if registered is None:
         raise LookupError(f"Binding {binding.name!r} has no spec named {spec_name!r}.")
     spec = registered.spec
-    refuse_unservable_file(binding.name, spec_name, spec)
+    refuse_unrunnable_spec(binding.name, spec_name, spec, binding.pool_seeds)
 
     if actor is not None and getattr(actor, "pk", None) is None:
         raise TypeError(

@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: a `TaskBinding` refuses a spec the kernel's `check_seeds` refuses under its
+  `pool_seeds`**, with `ImproperlyConfigured` naming the binding and the spec, and is not
+  registered. A project whose registry holds one now fails where the binding is built, usually at
+  the import of its `spec_tasks` module. Such a spec has a parameter named like a registered seed,
+  a positional-only parameter, a keyword nothing fills, an optional read over a keyword that
+  requires it, or an array read with no `items` over a keyword annotated with its element. To
+  migrate, change the declaration as the message says: rename the parameter, mark the read
+  `required=True`, give the keyword a default, declare `items`, or register the seed on the
+  binding.
+- **`enqueue` makes the same check for a spec registered after the binding was built**, before any
+  row is written. It already refused a parameter named like a seed; the other refusals used to be
+  left to the worker, after the row existed.
+- **Requires `django-service-specs>=0.49.0`** (from 0.47.0), the first release whose `check_seeds`
+  refuses a Validator field named `request` or `view`, so the binding refuses one too. Rename the
+  field, and what callers send. 0.48.0's `ConflictingArguments` ends a run `INVALID`, as its base
+  does.
+
 ## [0.4.0] — 2026-12-18
 
 ### Changed

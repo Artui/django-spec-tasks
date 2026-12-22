@@ -5,6 +5,7 @@ from django_service_specs import (
     REFUSALS,
     ActionUnavailable,
     AdditionalInputRequired,
+    ConflictingArguments,
     ContextRowNotFound,
     DispatchError,
     InvalidArguments,
@@ -27,6 +28,7 @@ from tests.worker.conftest import built_refusals
 _EXPECTED = {
     DispatchError: RunState.INVALID,
     InvalidArguments: RunState.INVALID,
+    ConflictingArguments: RunState.INVALID,
     NotPermitted: RunState.AUTHORIZATION_LAPSED,
     PermissionCheckDenied: RunState.AUTHORIZATION_LAPSED,
     PrincipalUnavailable: RunState.AUTHORIZATION_LAPSED,

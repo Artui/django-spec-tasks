@@ -45,7 +45,7 @@ def test_a_key_reaches_the_service_as_an_opened_file_closed_after_the_run(
     spec = ServiceSpec(
         service=lambda attachment: seen.append((attachment, attachment.read())),
         permissions=[Unrestricted()],
-        reads=Parameters.of(Parameter("attachment", "file")),
+        reads=Parameters.of(Parameter("attachment", "file", required=True)),
     )
     run = _ran(make_run, spec, {"attachment": key})
     assert run.state == RunState.SUCCEEDED
