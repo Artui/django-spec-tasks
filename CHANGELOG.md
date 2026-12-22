@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A run may be for more than one person.** `enqueue(actor=)` takes the kernel's `Impersonating` or
+  `ActingFor`, and the worker looks everyone up again and dispatches the same shape. An impersonated
+  run runs as the subject, with the actor handed to code that names `impersonator`. The kernel's
+  `SERVICE_SPECS_IMPERSONATION_POLICY` is asked at `enqueue` and again in the worker. A right
+  withdrawn in between, or one person deleted or deactivated, ends the run `AUTHORIZATION_LAPSED`,
+  and it never runs as whoever remains.
+  - Each person is a saved row of `AUTH_USER_MODEL`; anyone else is a `TypeError` before a row
+    exists. Each goes through the binding's `resolve_actor`.
+  - **The run belongs to whoever started it.** `actor_pk` is the actor's key, or the first link's.
+    The subject, and a chain's later links, read the run only if the binding's `can_read` says so.
+  - `carry` and `around_run` are handed the `Impersonating` or the `ActingFor`. One that reads
+    `.pk` off its principal needs to pick a person before you enqueue for two.
+- **`SpecRun.people`**, a nullable JSON column holding a `(kind, id)` pair for each person, with a
+  migration. It is null for a plain user, a system run and every older row, which run as before.
+  The admin shows it on a run's page.
+
+  **Upgrade in this order: migrate, update every worker, then enqueue for two people.** A 0.5.0
+  worker does not read the column, and would run such a row as the staff member alone.
+
 ### Changed
 
 - **Requires `django-service-specs>=0.50.0`** (from 0.49.0). **Breaking there: `impersonator` is a

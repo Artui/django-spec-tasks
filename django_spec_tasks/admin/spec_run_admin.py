@@ -20,7 +20,8 @@ class SpecRunAdmin(admin.ModelAdmin):
     could not. ``params``, ``carried`` and ``output`` hold what the call was given and what
     it returned, so they are hidden, and refused as URL lookups, since a count of results
     would answer a guess; a project that wants them in its admin sets ``show_payloads`` on a
-    subclass. The ``traceback`` shows, because triage needs it.
+    subclass. The ``traceback`` shows, because triage needs it, and so does ``people``, which
+    holds keys as ``actor_pk`` does: without it an impersonated run reads as the actor's own.
     """
 
     show_payloads = False

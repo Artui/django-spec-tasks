@@ -18,6 +18,11 @@ def read_run(binding: TaskBinding, run_id: str, principal: Any) -> RunStatus:
     the default reader is the run's owner. ``binding.can_read(principal, run)`` widens
     that. A principal that is deactivated is refused either way: it never acts.
 
+    The owner of a run started for someone else is whoever started it: the subject of an
+    impersonated run, and the later links of a chain, read it only through ``can_read``.
+    An ``Impersonating`` or an ``ActingFor`` passed as ``principal`` owns no run, so pass the
+    one person who is reading, or let ``can_read`` judge it.
+
     A run that is not this principal's, an id nobody wrote, a malformed id and another
     binding's run all raise the same ``NotPermitted`` with the same message, so an id
     cannot be probed for whether it exists. A system run has no owner, so only

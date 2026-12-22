@@ -109,6 +109,7 @@ seams is enough:
 from uuid import UUID, uuid4
 
 from django_domain_events import attributed, current_scope
+from django_service_specs import ActingFor, Impersonating
 from django_spec_tasks import TaskBinding
 
 
@@ -118,6 +119,10 @@ def carry_correlation(actor):
 
 def attribute(run, principal):
     correlation = run.carried.get("correlation_id")
+    if isinstance(principal, Impersonating):
+        principal = principal.actor
+    elif isinstance(principal, ActingFor):
+        principal = principal.chain[0]
     return attributed(
         actor=principal,
         correlation_id=UUID(correlation) if correlation else None,
@@ -136,7 +141,9 @@ orders = TaskBinding(
 `carry` is called by `enqueue`, in the caller's scope, and the mapping is stored on the row, so it must
 survive JSON: a value JSON would change is refused there. `around_run` is called in the worker with the
 row and the resolved principal, and is entered before `dispatch` and left after `present`. Anything the
-service fires between them has the actor and the correlation id. This is the same shape as
+service fires between them has the actor and the correlation id. A run for more than one person hands
+`around_run` the kernel's `Impersonating` or `ActingFor`, which is no user, so `attribute` picks the one
+really acting. This is the same shape as
 domain-events' own `AROUND_DELIVERY` hook for receivers.
 
 `carry_correlation` mints an id when the caller has none, so a run enqueued with no ambient correlation still

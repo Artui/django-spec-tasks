@@ -13,9 +13,13 @@ class SpecRun(models.Model):
     """One call of a spec: what was asked, whose claim it is under, and how it ended.
 
     Every column is the call or the queue's bookkeeping about it, and none copies a
-    declaration: ``idempotent`` and ``atomic`` are read from the registered spec. All
-    of them land in the first migration, since a column added later is empty for every
-    earlier run.
+    declaration: ``idempotent`` and ``atomic`` are read from the registered spec.
+
+    ``actor_pk`` is whoever started the run. ``people`` is null unless the run is for more
+    than one person, and then holds a ``(kind, id)`` pair for each, in one of two shapes:
+    ``{"actor": pair, "subject": pair}`` for an ``Impersonating``, or ``{"acting_for":
+    [pair, ...]}`` for an ``ActingFor``, the one acting first. ``actor_pk`` is then the first
+    person's key.
 
     ``output`` and ``refusal_detail`` hold what a presenter and a refusal produced, so
     they encode through ``DjangoJSONEncoder``: a refusal's messages may be lazy strings,
@@ -30,6 +34,7 @@ class SpecRun(models.Model):
     spec_name = models.TextField()
     params = models.JSONField()
     actor_pk = models.TextField(null=True, blank=True)
+    people = models.JSONField(null=True, blank=True)
     carried = models.JSONField(default=dict, blank=True)
     state = models.CharField(max_length=32, choices=RunState.choices, default=RunState.PENDING)
     attempts = models.PositiveIntegerField(default=0)
