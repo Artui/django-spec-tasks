@@ -113,7 +113,7 @@ def test_a_result_reading_its_input_file_is_saved_before_the_input_closes(
         selector=lambda attachment: FileResult(attachment, filename="out.csv"),
         presenter=FilePresenter("text/csv"),
         permissions=[Unrestricted()],
-        reads=Parameters.of(Parameter("attachment", "file")),
+        reads=Parameters.of(Parameter("attachment", "file", required=True)),
     )
     run = _ran(make_run, spec, params={"attachment": key})
     assert run.state == RunState.SUCCEEDED, run.traceback

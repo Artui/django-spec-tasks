@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-22
+
+### Changed
+
+- **Breaking: a `TaskBinding` refuses a spec the kernel's `check_seeds` refuses under its
+  `pool_seeds`**, with `ImproperlyConfigured` naming the binding and the spec, and is not
+  registered. A project whose registry holds one now fails where the binding is built, usually at
+  the import of its `spec_tasks` module. **Some of these specs used to run.** What is refused, and
+  the fix:
+  - a parameter named like a registered seed, which every `enqueue` refused: rename it;
+  - a positional-only parameter with no default, which failed in the worker: make it a keyword, or
+    give it a default;
+  - a keyword nothing fills, which failed in the worker: declare it, give it a default, or register
+    the seed on the binding;
+  - a callable whose signature cannot be read, such as `dict`, which failed in the worker: wrap it
+    in a function;
+  - an optional read over a keyword that requires it, which **ran when the value was sent**: mark
+    the read `required=True` and drop any `default` it declares, or give the keyword a default;
+  - an array read with no `items` over a keyword annotated with its element, such as `list[int]`,
+    which **ran**: declare `items`.
+
+  A `progress_reporter` is held to the same rules, and one at fault **ran** where a synchronous run
+  never reported.
+- **`enqueue` makes the same check for a spec registered after the binding was built**, before any
+  row is written.
+- **Requires `django-service-specs>=0.49.0`** (from 0.47.0), the first release whose `check_seeds`
+  refuses a Validator field named `request` or `view`. A spec with one **used to run**, and the
+  binding now refuses it: rename the field, and what callers send. 0.48.0's `ConflictingArguments`
+  ends a run `INVALID`, as its base does.
+
 ## [0.4.0] — 2026-12-18
 
 ### Changed
@@ -53,7 +83,8 @@
 - `SpecRun` is registered read-only in the admin: no add, change, delete or actions; `params`, `carried` and `output` are hidden, and refused as URL lookups, unless a subclass sets `show_payloads`.
 - A page on composing with django-domain-events with no import in either direction: an event starting a run, a service firing inside a run, a run finishing and firing an event, and a delayed run, built on `carry=`, `around_run=` and `on_finish=`; it states the one-database condition, that a replay is a new run, attribution against authorization, and why a run is not a delivery.
 
-[Unreleased]: https://github.com/Artui/django-spec-tasks/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-tasks/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Artui/django-spec-tasks/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Artui/django-spec-tasks/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Artui/django-spec-tasks/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Artui/django-spec-tasks/compare/v0.1.0...v0.2.0
