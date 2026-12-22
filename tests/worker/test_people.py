@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.db.models import JSONField, Value
 from django_service_specs import (
     ActingFor,
     Impersonating,
@@ -283,15 +284,34 @@ _PAIR = ["user", "1"]
 def test_a_column_no_enqueue_wrote_ends_the_run_and_never_runs_it_as_its_owner(
     make_run: Callable[..., SpecRun], staff: Any, people: Any
 ) -> None:
-    # The owner may run it, and the resolver answers for any key: only the column can refuse.
-    run = make_run(OPEN, actor_pk=str(staff.pk), resolve_actor=lambda pk: staff)
+    # Any key resolves, so only the column can refuse; a chain of one is the kernel's to refuse.
+    asked: list[str] = []
+
+    def resolve_actor(pk: str) -> Any:
+        asked.append(pk)
+        return staff
+
+    run = make_run(OPEN, actor_pk=str(staff.pk), resolve_actor=resolve_actor)
     SpecRun.objects.filter(pk=run.pk).update(people=people)
 
     _ran(run)
 
     assert run.state == RunState.FAILED
     assert "ValueError" in run.traceback
+    assert asked == (["1"] if people == {"acting_for": [_PAIR]} else [])
     assert _seen == []
+
+
+def test_a_json_null_in_people_runs_the_run_by_its_actor_pk(
+    make_run: Callable[..., SpecRun], staff: Any
+) -> None:
+    run = make_run(OPEN, actor_pk=str(staff.pk))
+    SpecRun.objects.filter(pk=run.pk).update(people=Value(None, JSONField()))
+
+    _ran(run)
+
+    assert run.state == RunState.SUCCEEDED
+    assert _seen == [(staff, None)]
 
 
 @pytest.mark.parametrize("composite", COMPOSITES, ids=["impersonating", "chain"])

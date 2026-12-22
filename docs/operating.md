@@ -103,9 +103,14 @@ an `ActingFor` the first link. The subject, and a chain's later links, are refus
 of what staff ran as them unless the project says so. To let the subject read it, say it in `can_read`:
 
 ```python
+from django.contrib.auth import get_user_model
+
+
 def subject_reads(principal, run):
+    # The user model's own key: a subclass of it may declare another primary key.
+    key = getattr(principal, get_user_model()._meta.pk.attname, None)
     subject = (run.people or {}).get("subject")
-    return subject is not None and subject == ["user", str(getattr(principal, "pk", None))]
+    return subject is not None and subject == ["user", str(key)]
 
 
 orders = TaskBinding(name="orders", registry=order_specs, backend=backend, can_read=subject_reads)

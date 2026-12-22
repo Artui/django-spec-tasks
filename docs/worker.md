@@ -50,10 +50,11 @@ an impersonated run runs as the subject and `impersonator` is the actor. Nothing
 | --- | --- |
 | the impersonation policy, or a permission check asked of the subject or of any link, refuses | `AUTHORIZATION_LAPSED` |
 | any one person is deleted or deactivated, or `resolve_actor` answers `None` or an anonymous user for them | `AUTHORIZATION_LAPSED`, with `refusal_class` `PrincipalUnavailable` |
-| `people` holds anything `enqueue` does not write | `FAILED` |
+| `people` holds anything `enqueue` does not write, other than a JSON `null` | `FAILED` |
 
 It never falls back to running as `actor_pk`, nor as the people who remain. A row with `people` null, which is
-every row from before the column, runs as its `actor_pk`.
+every row from before the column, runs as its `actor_pk`. A JSON `null` there loads as the same `None`, so such
+a row runs by `actor_pk` too.
 
 ## The transaction
 

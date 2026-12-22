@@ -72,6 +72,28 @@ def test_a_chain_is_recorded_in_order_and_owned_by_its_first_link(
     assert run.actor_pk == str(staff.pk)
 
 
+def test_a_user_subclass_with_a_key_of_its_own_is_recorded_by_the_user_s_key(
+    binding: TaskBinding, staff: Any, user: Any, keyed_child: Callable[..., Any]
+) -> None:
+    run_id = enqueue(binding, "open", OPEN, actor=keyed_child(user, own=staff.pk))
+
+    run = SpecRun.objects.get(pk=run_id)
+    assert (run.actor_pk, run.people) == (str(user.pk), None)
+
+
+def test_each_person_who_is_such_a_subclass_is_recorded_by_the_user_s_key(
+    binding: TaskBinding, staff: Any, user: Any, keyed_child: Callable[..., Any]
+) -> None:
+    both = Impersonating(
+        actor=keyed_child(staff, own=user.pk), subject=keyed_child(user, own=staff.pk)
+    )
+
+    run = SpecRun.objects.get(pk=enqueue(binding, "open", OPEN, actor=both))
+
+    assert run.people == {"actor": ["user", str(staff.pk)], "subject": ["user", str(user.pk)]}
+    assert run.actor_pk == str(staff.pk)
+
+
 @pytest.mark.parametrize("system", [True, False], ids=["system", "user"])
 def test_one_person_or_none_leaves_the_column_null(
     binding: TaskBinding, user: Any, system: bool

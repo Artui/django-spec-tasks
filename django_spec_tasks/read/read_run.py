@@ -6,6 +6,7 @@ from django_service_specs import NotPermitted, is_deactivated
 
 from django_spec_tasks.binding.task_binding import TaskBinding
 from django_spec_tasks.models.spec_run import SpecRun
+from django_spec_tasks.models.utils import actor_key
 from django_spec_tasks.read.utils import runs_named
 from django_spec_tasks.types.run_state import RunState
 from django_spec_tasks.types.run_status import RunStatus
@@ -51,8 +52,8 @@ def read_run(binding: TaskBinding, run_id: str, principal: Any) -> RunStatus:
 def _may_read(binding: TaskBinding, run: SpecRun, principal: Any) -> bool:
     if is_deactivated(principal):
         return False
-    pk = getattr(principal, "pk", None)
-    # An anonymous principal has no pk, so ``str(None)`` must never match a row's owner.
-    if pk is not None and run.actor_pk == str(pk):
+    key = actor_key(principal)
+    # An anonymous principal has no key, so ``str(None)`` must never match a row's owner.
+    if key is not None and run.actor_pk == str(key):
         return True
     return binding.can_read is not None and bool(binding.can_read(principal, run))

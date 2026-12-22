@@ -45,7 +45,7 @@ enqueue(orders, "refund_order", {"order": "7"}, actor=Impersonating(actor=staff,
 enqueue(orders, "refund_order", {"order": "7"}, actor=ActingFor((staff, customer)))
 ```
 
-The row's `people` column holds a `(kind, id)` pair for each person, by the name of their side for an impersonation and as a list under `acting_for` for a chain. It is null for a plain user and for a system run. `actor_pk` holds the first person's key, the staff member here, so the run is theirs to read and [not the customer's](operating.md#who-reads-an-impersonated-run).
+The row's `people` column holds a `(kind, id)` pair for each person, by the name of their side for an impersonation and as a list under `acting_for` for a chain. It is null for a plain user and for a system run. A user's key is the value of the user model's own key field, even on a subclass that declares another primary key. `actor_pk` holds the first person's key, the staff member here, so the run is theirs to read and [not the customer's](operating.md#who-reads-an-impersonated-run).
 
 An impersonation needs the kernel's `SERVICE_SPECS_IMPERSONATION_POLICY`. It is asked at `enqueue` and again in the worker, so a right withdrawn in between [ends the run](worker.md#a-run-for-more-than-one-person).
 

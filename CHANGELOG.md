@@ -35,6 +35,14 @@
   user with a `pk`, and enqueue with `actor=None` what is meant to run as the system. The default
   resolver is unaffected.
 
+### Fixed
+
+- **A user subclass with a primary key of its own is recorded by the user model's key.** Multi-table
+  inheritance with a separate `parent_link` gave a run the child's key, which the worker looked up
+  among users, finding someone else or nobody. `read_run` matches the owner the same way, and so does
+  the `can_read` rule in the docs, so a project that copied it should copy it again. A row already
+  written keeps the key it holds: check any such run that is still pending.
+
 ### Removed
 
 - **Python 3.10.** `requires-python` is `>=3.11`; Python 3.10 reached its end of life in October
