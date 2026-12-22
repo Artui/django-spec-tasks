@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Requires `django-service-specs>=0.50.0`** (from 0.49.0). `impersonator` is a reserved name
+  there, so a `TaskBinding` now refuses a spec with a parameter or a registered seed of that name:
+  rename it.
+
 ### Removed
 
 - **Python 3.10.** `requires-python` is `>=3.11`; Python 3.10 reached its end of life in October
