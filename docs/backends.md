@@ -27,16 +27,16 @@ Everything that can be refused while the caller is still on the stack is, and a 
 
 The check of the call is the kernel's own, run with the binding's `pool_seeds`. Nothing it grants crosses to the worker: the worker checks again.
 
-### A spec no run could serve
+**The Validator does not run at enqueue.** A stock one queries, needs the row it acts on, and its answer would not hold by the time a worker ran. The worker runs the whole of it.
 
-Some specs fail whatever the call, and `TaskBinding` refuses them where it is built, naming the binding and the spec:
+### A spec the binding refuses
 
-- one the kernel's `check_seeds` refuses under the binding's `pool_seeds`, such as a parameter named like a registered seed, a keyword of the service nothing fills, or a Validator field named `request` or `view`;
+Some declarations cannot hold as written, whatever a caller sends. `TaskBinding` refuses such a spec where it is built, naming the binding and the spec:
+
+- one the kernel's `check_seeds` refuses under the binding's `pool_seeds`, such as a parameter named like a registered seed, a keyword of the service nothing fills, an optional read over a keyword that requires it, or a Validator field named `request` or `view`;
 - one that presents a list of files, which the kernel's `file_output` refuses.
 
 A binding is usually built in a `spec_tasks` module, so the project fails at startup rather than at a call. A refused binding is not registered. The seeds are the binding's, so a spec one binding refuses may be sound on another. A spec registered on the registry after the binding was built is checked by `enqueue`, before any row is written.
-
-**The Validator does not run at enqueue.** A stock one queries, needs the row it acts on, and its answer would not hold by the time a worker ran. The worker runs the whole of it.
 
 ### A file crosses as a storage key
 

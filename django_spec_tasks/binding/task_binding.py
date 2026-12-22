@@ -25,8 +25,8 @@ class TaskBinding:
     row recorded. Autodiscovery of each installed app's ``spec_tasks`` module is what
     makes every binding known in a worker that imported Django.
 
-    A spec no run could serve is refused here with ``ImproperlyConfigured``, and at
-    ``enqueue`` when it is registered later: one the kernel's ``check_seeds`` refuses
+    A spec whose declaration cannot hold is refused here with ``ImproperlyConfigured``,
+    and at ``enqueue`` when it is registered later: one the kernel's ``check_seeds`` refuses
     under ``pool_seeds`` (a parameter named like a seed, a keyword nothing fills), or
     one presenting a file no transport serves (a list of files). A single file is saved
     to ``default_storage`` by the worker.

@@ -17,7 +17,7 @@ def refuse_unrunnable_spec(
     spec: ServiceSpec | SelectorSpec | SpecSource,
     pool_seeds: PoolSeeds,
 ) -> None:
-    """Raise ``ImproperlyConfigured``, naming binding and spec, for one no run could serve."""
+    """Raise ``ImproperlyConfigured``, naming both, for a declaration that cannot hold."""
     try:
         file_output(spec)
         check_seeds(spec, pool_seeds=pool_seeds)
