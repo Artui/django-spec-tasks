@@ -31,7 +31,7 @@ The check of the call is the kernel's own, run with the binding's `pool_seeds`. 
 
 ### A spec the binding refuses
 
-Some declarations cannot hold as written, whatever a caller sends. `TaskBinding` refuses such a spec where it is built, naming the binding and the spec:
+Some declarations cannot hold as written. `TaskBinding` refuses such a spec where it is built, naming the binding and the spec:
 
 - one the kernel's `check_seeds` refuses under the binding's `pool_seeds`, such as a parameter named like a registered seed, a keyword of the service nothing fills, an optional read over a keyword that requires it, or a Validator field named `request` or `view`;
 - one that presents a list of files, which the kernel's `file_output` refuses.

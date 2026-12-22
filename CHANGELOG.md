@@ -7,19 +7,25 @@
 - **Breaking: a `TaskBinding` refuses a spec the kernel's `check_seeds` refuses under its
   `pool_seeds`**, with `ImproperlyConfigured` naming the binding and the spec, and is not
   registered. A project whose registry holds one now fails where the binding is built, usually at
-  the import of its `spec_tasks` module. Such a spec has a parameter named like a registered seed,
-  a positional-only parameter, a keyword nothing fills, an optional read over a keyword that
-  requires it, or an array read with no `items` over a keyword annotated with its element. To
-  migrate, change the declaration as the message says: rename the parameter, mark the read
-  `required=True`, give the keyword a default, declare `items`, or register the seed on the
-  binding.
+  the import of its `spec_tasks` module. **Some of these specs used to run.** What is refused, and
+  the fix:
+  - a parameter named like a registered seed, which every `enqueue` refused: rename it;
+  - a positional-only parameter with no default, which failed in the worker: make it a keyword, or
+    give it a default;
+  - a keyword nothing fills, which failed in the worker: declare it, give it a default, or register
+    the seed on the binding;
+  - a callable whose signature cannot be read, such as `dict`, which failed in the worker: wrap it
+    in a function;
+  - an optional read over a keyword that requires it, which **ran when the value was sent**: mark
+    the read `required=True`, or give the keyword a default;
+  - an array read with no `items` over a keyword annotated with its element, such as `list[int]`,
+    which **ran**: declare `items`.
 - **`enqueue` makes the same check for a spec registered after the binding was built**, before any
-  row is written. It already refused a parameter named like a seed; the other refusals used to be
-  left to the worker, after the row existed.
+  row is written.
 - **Requires `django-service-specs>=0.49.0`** (from 0.47.0), the first release whose `check_seeds`
-  refuses a Validator field named `request` or `view`, so the binding refuses one too. Rename the
-  field, and what callers send. 0.48.0's `ConflictingArguments` ends a run `INVALID`, as its base
-  does.
+  refuses a Validator field named `request` or `view`. A spec with one **used to run**, and the
+  binding now refuses it: rename the field, and what callers send. 0.48.0's `ConflictingArguments`
+  ends a run `INVALID`, as its base does.
 
 ## [0.4.0] — 2026-12-18
 
