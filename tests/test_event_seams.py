@@ -9,7 +9,14 @@ from typing import Any
 
 import pytest
 from django.utils import timezone
-from django_service_specs import Presenter, ServiceSpec, SpecRegistry, Unrestricted
+from django_service_specs import (
+    ActingFor,
+    Impersonating,
+    Presenter,
+    ServiceSpec,
+    SpecRegistry,
+    Unrestricted,
+)
 
 from django_spec_tasks.binding.task_binding import TaskBinding
 from django_spec_tasks.caller.enqueue import enqueue
@@ -17,6 +24,7 @@ from django_spec_tasks.models.spec_run import SpecRun
 from django_spec_tasks.sweep.sweep_runs import sweep_runs
 from django_spec_tasks.types.run_state import RunState
 from django_spec_tasks.worker.run_spec import run_spec
+from tests.impersonation_policy import POLICY
 from tests.testapp.models import Note
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -82,6 +90,10 @@ def carry_correlation(actor: Any) -> dict[str, Any]:
 
 @contextmanager
 def attribute(run: Any, principal: Any) -> Generator[None]:
+    if isinstance(principal, Impersonating):
+        principal = principal.actor
+    elif isinstance(principal, ActingFor):
+        principal = principal.chain[0]
     token = _scope.set(
         {
             "actor": None if principal is None else principal.pk,
@@ -148,6 +160,20 @@ def test_the_callers_correlation_and_the_principal_reach_the_service_through_the
     assert _events()[0] == {"event": "service.done", "actor": user.pk, "correlation": "corr-1"}
     assert _trace == ["enter", "fire:service.done", "leave"]
     assert _scope.get() is None
+
+
+@pytest.mark.parametrize("shape", [Impersonating, lambda *people: ActingFor(people)])
+def test_an_event_of_a_run_for_two_people_names_the_one_really_acting(
+    django_user_model: Any, settings: Any, shape: Any
+) -> None:
+    settings.SERVICE_SPECS_IMPERSONATION_POLICY = POLICY
+    staff = django_user_model.objects.create_user("staff", is_staff=True)
+    customer = django_user_model.objects.create_user("customer")
+    binding = _binding(_spec(), around_run=attribute)
+
+    run_spec(enqueue(binding, SPEC, {}, actor=shape(staff, customer)))
+
+    assert [event["actor"] for event in _events()] == [staff.pk]
 
 
 # --- on_finish: the run's state and what it fired are one fact ------------------------

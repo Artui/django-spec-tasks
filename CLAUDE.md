@@ -47,6 +47,12 @@ Style, layering, comment length and the like are checks, in `pyproject.toml` and
 - **The worker always checks again.** A permission check cannot say what it granted, so no grant
   crosses to the worker. A run allowed at `enqueue` and refused later ends
   `AUTHORIZATION_LAPSED`.
+- **A run for several people never runs as one of them.** `people` names everyone in an
+  `Impersonating` or an `ActingFor`, and each goes through the binding's own `resolve_actor`; the
+  kernel's resolver would skip a stricter one. A person who is gone, or a `people` that no
+  `enqueue` wrote, ends the run. Falling back to `actor_pk` would run it as the staff member.
+- **A run belongs to whoever started it**, whose key is `actor_pk`. A subject learns of an
+  impersonated run only if the binding's `can_read` says so.
 - **No declaration is copied onto the row.** `idempotent` and `atomic` are read from the
   registered spec when they are needed, so a changed spec answers with what it declares now.
 - **Every write to a row after its creation is one conditional `UPDATE`** on its state and
