@@ -363,6 +363,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-spec-the-binding-refuses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A spec the binding refuses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-file-crosses-as-a-storage-key" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -605,6 +616,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-spec-the-binding-refuses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A spec the binding refuses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-file-crosses-as-a-storage-key" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -743,8 +765,8 @@
 <td><code>TypeError</code>, naming the parameter's path</td>
 </tr>
 <tr>
-<td>a spec that presents a list of files, which the kernel's <code>file_output</code> refuses, registered after the binding was built</td>
-<td><code>ImproperlyConfigured</code>, naming the spec</td>
+<td>a spec registered after the binding was built that the binding would have refused (below)</td>
+<td><code>ImproperlyConfigured</code>, naming the binding and the spec</td>
 </tr>
 <tr>
 <td>an <code>actor</code> with no primary key, such as <code>AnonymousUser</code></td>
@@ -763,17 +785,20 @@
 <td><code>NotPermitted</code></td>
 </tr>
 <tr>
-<td>a parameter named like one of the binding's pool seeds</td>
-<td><code>ImproperlyConfigured</code></td>
-</tr>
-<tr>
 <td>a parameter or carried value that JSON would change, or that a JSON column cannot hold (<code>NaN</code>, <code>inf</code>, a NUL character, half a surrogate pair)</td>
 <td><code>TypeError</code>, naming the key</td>
 </tr>
 </tbody>
 </table>
-<p>The check is the kernel's own, run with the binding's <code>pool_seeds</code>, so a seed collision is refused here exactly as the worker would refuse it. Nothing it grants crosses to the worker: the worker checks again.</p>
+<p>The check of the call is the kernel's own, run with the binding's <code>pool_seeds</code>. Nothing it grants crosses to the worker: the worker checks again.</p>
 <p><strong>The Validator does not run at enqueue.</strong> A stock one queries, needs the row it acts on, and its answer would not hold by the time a worker ran. The worker runs the whole of it.</p>
+<h3 id="a-spec-the-binding-refuses">A spec the binding refuses<a class="headerlink" href="#a-spec-the-binding-refuses" title="Permanent link">&para;</a></h3>
+<p>Some declarations cannot hold as written. <code>TaskBinding</code> refuses such a spec where it is built, naming the binding and the spec:</p>
+<ul>
+<li>one the kernel's <code>check_seeds</code> refuses under the binding's <code>pool_seeds</code>, such as a parameter named like a registered seed, a keyword of the service nothing fills, an optional read over a keyword that requires it, or a Validator field named <code>request</code> or <code>view</code>;</li>
+<li>one that presents a list of files, which the kernel's <code>file_output</code> refuses.</li>
+</ul>
+<p>A binding is usually built in a <code>spec_tasks</code> module, so the project fails at startup rather than at a call. A refused binding is not registered. The seeds are the binding's, so a spec one binding refuses may be sound on another. A spec registered on the registry after the binding was built is checked by <code>enqueue</code>, before any row is written.</p>
 <h3 id="a-file-crosses-as-a-storage-key">A file crosses as a storage key<a class="headerlink" href="#a-file-crosses-as-a-storage-key" title="Permanent link">&para;</a></h3>
 <p>An upload is a live object, and a queue carries JSON. Save it with <code>default_storage</code> first and pass the name it returns where the spec declares the <code>file</code> parameter:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">key</span> <span class="o">=</span> <span class="n">default_storage</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="sa">f</span><span class="s2">"uploads/</span><span class="si">{</span><span class="n">upload</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">upload</span><span class="p">)</span>

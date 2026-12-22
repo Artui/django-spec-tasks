@@ -1428,8 +1428,9 @@ values would change on their way through JSON.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The spec presents a list of files, which no transport
-serves; or a parameter collides with one of the binding's pool seeds.</p>
+                <p>A spec registered after the binding was built is one the
+binding would have refused: it presents a list of files, or the kernel's
+<code>check_seeds</code> refuses it under the binding's pool seeds.</p>
               </div>
             </td>
           </tr>
@@ -1541,9 +1542,12 @@ imports a model: that is what keeps this class importable before the app registr
 is ready.</p>
 <p>Constructing one registers it under its name, since a worker has only the name a
 row recorded. Autodiscovery of each installed app's <code>spec_tasks</code> module is what
-makes every binding known in a worker that imported Django. A file the kernel says
-no transport serves (a list of files) is refused here, and at <code>enqueue</code> for a spec
-registered later; a single file is saved to <code>default_storage</code> by the worker.</p>
+makes every binding known in a worker that imported Django.</p>
+<p>A spec whose declaration cannot hold is refused here with <code>ImproperlyConfigured</code>,
+and at <code>enqueue</code> when it is registered later: one the kernel's <code>check_seeds</code> refuses
+under <code>pool_seeds</code> (a parameter named like a seed, a keyword nothing fills), or
+one presenting a file no transport serves (a list of files). A single file is saved
+to <code>default_storage</code> by the worker.</p>
 
 
 <p><span class="doc-section-title">Attributes:</span></p>
@@ -1608,8 +1612,8 @@ registered later; a single file is saved to <code>default_storage</code> by the 
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The same set at enqueue and in the worker, so the prelude's seed
-check agrees between them.</p>
+                <p>The same set here, at enqueue and in the worker, so the seed checks
+agree between them.</p>
               </div>
             </td>
           </tr>
