@@ -159,7 +159,7 @@ The package imports Django, the standard library and `django_service_specs`. `ce
 
 | | Minimum | Tested against |
 | --- | --- | --- |
-| Python | 3.10 | 3.10 through 3.14 |
+| Python | 3.11 | 3.11 through 3.14 |
 | Django | 4.2 | 4.2, 5.0, 5.1, 5.2, 6.0, 6.1 |
 | django-service-specs | 0.49.0 | the newest release, and the floor in the `floor` job |
 | celery (extra) | 5.6 | the newest release, and the floor in the `floor` job |
