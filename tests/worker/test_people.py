@@ -208,6 +208,33 @@ def test_a_resolver_naming_nobody_for_one_person_never_runs_as_anyone_else(
     assert _seen == []
 
 
+@pytest.mark.parametrize(
+    "resolve_actor",
+    [lambda pk: User.objects.filter(pk=pk).first(), lambda pk: AnonymousUser()],
+    ids=["deleted", "anonymous"],
+)
+def test_a_resolver_naming_nobody_for_a_plain_user_never_runs_it_as_the_system(
+    enqueued: Callable[..., SpecRun], staff: Any, resolve_actor: Callable[[str], Any]
+) -> None:
+    run = enqueued(staff, resolve_actor=resolve_actor)
+    User.objects.filter(pk=staff.pk).delete()
+
+    _ran(run)
+
+    assert run.state == RunState.AUTHORIZATION_LAPSED
+    assert run.refusal_class == "PrincipalUnavailable"
+    assert _seen == []
+
+
+def test_a_system_run_asks_no_resolver_and_runs_as_nobody(
+    enqueued: Callable[..., SpecRun],
+) -> None:
+    run = _ran(enqueued(None, resolve_actor=lambda pk: AnonymousUser()))
+
+    assert run.state == RunState.SUCCEEDED
+    assert _seen == [(None, None)]
+
+
 @pytest.mark.parametrize("composite", COMPOSITES, ids=["impersonating", "chain"])
 def test_each_person_goes_through_the_binding_s_resolver_by_the_key_as_a_string(
     enqueued: Callable[..., SpecRun], staff: Any, customer: Any, composite: Any

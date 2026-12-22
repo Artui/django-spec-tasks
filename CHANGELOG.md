@@ -17,7 +17,7 @@
   - `carry` and `around_run` are handed the `Impersonating` or the `ActingFor`. One that reads
     `.pk` off its principal needs to pick a person before you enqueue for two.
 - **`SpecRun.people`**, a nullable JSON column holding a `(kind, id)` pair for each person, with a
-  migration. It is null for a plain user, a system run and every older row, which run as before.
+  migration. It is null for a plain user, a system run and every older row, which run by `actor_pk`.
   The admin shows it on a run's page.
 
   **Upgrade in this order: migrate, update every worker, then enqueue for two people.** A 0.5.0
@@ -28,6 +28,12 @@
 - **Requires `django-service-specs>=0.50.0`** (from 0.49.0). **Breaking there: `impersonator` is a
   reserved name.** A spec or a seed of your own that declares it is refused where it is declared, so
   rename it, and a callable that takes it is handed the staff member or `None`.
+- **Breaking for a custom `resolve_actor` that answers `None`, an anonymous user or anything with
+  no `pk`: the run now ends `AUTHORIZATION_LAPSED`** with `PrincipalUnavailable`. It used to go on:
+  `None` ran it as the system run, which a spec may admit where it would refuse the user, and
+  anything else was handed to the spec as the principal. Raise `PrincipalUnavailable` or answer a
+  user with a `pk`, and enqueue with `actor=None` what is meant to run as the system. The default
+  resolver is unaffected.
 
 ### Removed
 

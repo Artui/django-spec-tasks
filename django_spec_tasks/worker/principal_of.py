@@ -12,7 +12,7 @@ def principal_of(run: SpecRun, binding: TaskBinding) -> Any:
     """Whom ``run`` runs as, each looked up again; ``people`` no enqueue wrote is a fault."""
     match run.people:
         case None:
-            return None if run.actor_pk is None else binding.resolve_actor(run.actor_pk)
+            return None if run.actor_pk is None else _person(run.actor_pk, binding)
         case {"actor": actor, "subject": subject, **others} if not others:
             return Impersonating(*_resolved([actor, subject], binding))
         case {"acting_for": [*links], **others} if not others:

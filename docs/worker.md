@@ -19,9 +19,11 @@ returns no result: whether a run may run again is read from the row.
 3. **Claim.** One conditional `UPDATE` to `RUNNING`, committed alone before anything runs. Losing it
    ends the call. Two copies of a message cannot both win, and a copy cannot run a row another
    attempt finished.
-4. **Resolve.** `actor_pk` null means the principal is `None`, never `AnonymousUser`, and a spec gated
-   on a principal refuses it. Otherwise `binding.resolve_actor(actor_pk)`, or, when `people` is set, one
-   call for [each person in it](#a-run-for-more-than-one-person).
+4. **Resolve.** `actor_pk` null means a system run: the principal is `None`, never `AnonymousUser`, and a
+   spec gated on a principal refuses it. Otherwise `binding.resolve_actor(actor_pk)`, or, when `people` is
+   set, one call for [each person in it](#a-run-for-more-than-one-person). An answer of `None`, an anonymous
+   user or anything with no `pk` ends the run `AUTHORIZATION_LAPSED`, with `refusal_class`
+   `PrincipalUnavailable`: a run enqueued for someone never runs as the system.
 5. **Run.** `dispatch`, then `present`, inside `around_run`. Everything enqueue checked is checked again,
    and the Validator runs for the first time.
 6. **Record.** A write conditioned on `(pk, state, attempts)`, then `on_finish`, in one transaction.
@@ -82,7 +84,7 @@ binding's `lease` is sized to its longest run.
 | Raised | State | Why |
 | --- | --- | --- |
 | `NotPermitted`, `PermissionCheckDenied` | `AUTHORIZATION_LAPSED` | authorized at enqueue, refused now: access changed, the code did not break |
-| `PrincipalUnavailable` | `AUTHORIZATION_LAPSED` | deleted, malformed or deactivated in the window |
+| `PrincipalUnavailable` | `AUTHORIZATION_LAPSED` | deleted, malformed or deactivated in the window, or `resolve_actor` answered nobody |
 | `InvalidArguments` | `INVALID` | the Validator runs only here |
 | `DispatchError`, and any later subclass | `INVALID` | a refusal of the call |
 | `ServiceValidationError` | `INVALID` | the service's word for bad input |

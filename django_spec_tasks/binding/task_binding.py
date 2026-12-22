@@ -36,9 +36,10 @@ class TaskBinding:
         registry: Where enqueue and the worker find a spec by name.
         backend: Where a run's code executes.
         resolve_actor: Turns a row's ``actor_pk`` into the principal. Raises
-            ``PrincipalUnavailable`` for anyone who may no longer act. Called once for each
-            person of an ``Impersonating`` or an ``ActingFor``, where answering nobody
-            (``None`` or an anonymous user) ends the run as unavailable.
+            ``PrincipalUnavailable`` for anyone who may no longer act. Called once for a
+            plain user, and once for each person of an ``Impersonating`` or an ``ActingFor``.
+            Answering nobody (``None``, an anonymous user, or anything with no ``pk``) ends
+            the run as unavailable. A system run never calls it.
         pool_seeds: The same set here, at enqueue and in the worker, so the seed checks
             agree between them.
         lease: How long a claimed run may take. Sized to the binding's longest run: a
