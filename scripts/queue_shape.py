@@ -1,18 +1,3 @@
-"""Run a spec through each queue one install shape holds, with no dev group in the way.
-
-``--extra`` names the shape: nothing, ``celery`` or ``django-tasks``. Every other job installs
-both queues, so a module reaching for the queue that is absent passes all of them, and a run
-through a backend exercises what importing it cannot. A broker and a worker process are out of
-reach here, so each backend runs where it is sent: Celery eagerly, Tasks under its immediate
-backend. What is proved is the path from ``enqueue`` to the row, on this install.
-
-``--at-floors`` also fails unless every declared dependency this shape installs sits on its
-floor, read from the installed package's own metadata, or the run proves nothing about them.
-
-The imports are inside ``main`` because the package holds models, so it is imported the way a
-project imports it: after ``django.setup()`` against configured settings.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -55,15 +40,29 @@ def _release(version: str) -> tuple[int, ...]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--extra", choices=["", "celery", "django-tasks"], default="")
-    parser.add_argument("--at-floors", action="store_true")
+    parser = argparse.ArgumentParser(
+        description="Run a spec through each queue one install shape holds. A backend that "
+        "only imports proves nothing, so each runs where it is sent: Celery eagerly, Tasks "
+        "under its immediate backend."
+    )
+    parser.add_argument(
+        "--extra",
+        choices=["", "celery", "django-tasks"],
+        default="",
+        help="the install shape this claims to be, checked first",
+    )
+    parser.add_argument(
+        "--at-floors",
+        action="store_true",
+        help="fail unless every declared dependency is at its floor",
+    )
     arguments = parser.parse_args()
     extra: str = arguments.extra
 
-    # The install really is the shape it claims, or this proves nothing.
-    assert (importlib.util.find_spec("celery") is not None) == (extra == "celery")
-    assert (importlib.util.find_spec("django_tasks") is not None) == (extra == "django-tasks")
+    assert (importlib.util.find_spec("celery") is not None) == (extra == "celery"), "not this shape"
+    assert (importlib.util.find_spec("django_tasks") is not None) == (extra == "django-tasks"), (
+        "not this shape"
+    )
 
     versions = {name: importlib.metadata.version(name) for name, _ in _declared(extra)}
     if arguments.at_floors:
@@ -72,9 +71,9 @@ def main() -> None:
 
     core = importlib.util.find_spec("django.tasks") is not None
     framework = "django.tasks" if core else "django_tasks" if extra == "django-tasks" else None
-    # This shape exists for a Django below 6, where core has no Tasks framework. Above that core
-    # answers and the backport never loads, so a resolver moving past it has to fail here.
-    assert extra != "django-tasks" or framework == "django_tasks", "the backport would not load"
+    assert extra != "django-tasks" or framework == "django_tasks", (
+        "Django 6 loads its own Tasks framework, so the backport would not load"
+    )
 
     tasks = (
         {"TASKS": {"default": {"BACKEND": f"{framework}.backends.immediate.ImmediateBackend"}}}
@@ -95,11 +94,10 @@ def main() -> None:
     django.setup()
     call_command("migrate", verbosity=0)
 
-    from django_service_specs import Parameter, Parameters, ServiceSpec, SpecRegistry, Unrestricted
+    from django_service_specs import Parameter, Parameters, ServiceSpec, SpecRegistry, Unrestricted  # noqa: PLC0415
 
-    from django_spec_tasks import RunState, SpecRun, TaskBinding, __version__, enqueue, run_spec
+    from django_spec_tasks import RunState, SpecRun, TaskBinding, __version__, enqueue, run_spec  # noqa: PLC0415
 
-    # A queue is one of the transports that needs no DRF, and nothing here installs it.
     assert "rest_framework" not in sys.modules, "the package imported DRF"
 
     class _ProjectQueue:
@@ -110,21 +108,19 @@ def main() -> None:
 
     backends: dict[str, Any] = {"own": _ProjectQueue()}
     if extra == "celery":
-        from celery import Celery
+        from celery import Celery  # noqa: PLC0415
 
         app = Celery("queue_shape", set_as_current=True)
         app.conf.update(task_always_eager=True, task_eager_propagates=True)
-        # A worker finds a message's task by name in its own registry, so startup alone has to
-        # have registered it. Asked before this script imports the backend, whose own import
-        # registers the task and would answer for ``apps.py``.
-        assert "django_spec_tasks.run_spec" in app.tasks, "task not registered"
+        # Before the backend's own import, which would register the task and answer for apps.py.
+        assert "django_spec_tasks.run_spec" in app.tasks, "startup did not register the task"
 
-        from django_spec_tasks.backends.celery_backend import CeleryBackend
+        from django_spec_tasks.backends.celery_backend import CeleryBackend  # noqa: PLC0415
 
         backends["celery"] = CeleryBackend()
     loaded = "absent"
     if framework:
-        from django_spec_tasks.backends import django_tasks_backend
+        from django_spec_tasks.backends import django_tasks_backend  # noqa: PLC0415
 
         loaded = django_tasks_backend.task.__module__
         assert loaded.startswith(f"{framework}."), (loaded, framework)

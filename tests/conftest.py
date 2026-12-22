@@ -12,12 +12,7 @@ from django_spec_tasks.binding.task_binding import TaskBinding
 
 @pytest.fixture(autouse=True)
 def restore_the_binding_registry() -> Iterator[None]:
-    """Hand the registry back as it was, so a test may build a binding freely.
-
-    A binding registers globally at construction and a duplicate name raises, so without
-    this every test would need a name of its own. A snapshot rather than a clear, so the
-    one autodiscovery registered and any at a test module's top level stay known.
-    """
+    """A snapshot, never a clear: bindings from autodiscovery and module level stay known."""
     registered = dict(TaskBinding._registered)
     yield
     TaskBinding._registered.clear()

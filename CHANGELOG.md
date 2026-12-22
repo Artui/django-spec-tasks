@@ -4,9 +4,9 @@
 
 ### Changed
 
-- **Requires `django-service-specs>=0.50.0`** (from 0.49.0). `impersonator` is a reserved name
-  there, so a `TaskBinding` now refuses a spec with a parameter or a registered seed of that name:
-  rename it.
+- **Requires `django-service-specs>=0.50.0`** (from 0.49.0). **Breaking there: `impersonator` is a
+  reserved name.** A spec or a seed of your own that declares it is refused where it is declared, so
+  rename it, and a callable that takes it is handed the staff member or `None`.
 
 ### Removed
 

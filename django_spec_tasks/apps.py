@@ -7,7 +7,9 @@ from django.apps import AppConfig
 from django.core.checks import register
 from django.utils.module_loading import autodiscover_modules
 
-from django_spec_tasks.checks import check_spec_run_on_default_alias
+from django_spec_tasks.checks.check_spec_run_on_default_alias import (
+    check_spec_run_on_default_alias,
+)
 
 
 class DjangoSpecTasksConfig(AppConfig):

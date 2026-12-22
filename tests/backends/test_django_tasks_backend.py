@@ -20,6 +20,7 @@ from django_spec_tasks.caller.enqueue import enqueue
 from django_spec_tasks.models.spec_run import SpecRun
 from django_spec_tasks.types.run_state import RunState
 from tests.caller.conftest import build_registry
+from tests.testapp.models import Note
 
 _CORE = importlib.util.find_spec("django.tasks") is not None
 _FRAMEWORK = "django.tasks" if _CORE else "django_tasks"
@@ -130,8 +131,6 @@ class TestEndToEnd:
         tasks: Callable[..., Any],
         django_capture_on_commit_callbacks: Callable[..., Any],
     ) -> None:
-        from tests.testapp.models import Note
-
         tasks(default=_IMMEDIATE)
         bound = TaskBinding(
             name="whole-path",
