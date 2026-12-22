@@ -49,8 +49,11 @@ Style, layering, comment length and the like are checks, in `pyproject.toml` and
   `AUTHORIZATION_LAPSED`.
 - **A run for several people never runs as one of them.** `people` names everyone in an
   `Impersonating` or an `ActingFor`, and each goes through the binding's own `resolve_actor`; the
-  kernel's resolver would skip a stricter one. A person who is gone, or a `people` that no
-  `enqueue` wrote, ends the run. Falling back to `actor_pk` would run it as the staff member.
+  kernel's resolver would skip a stricter one. A person who is gone, or a non-null
+  `people` that no `enqueue` wrote, ends the run. Falling back to `actor_pk` would run it as the
+  staff member.
+- **Only a null `actor_pk` is a system run.** A resolver that answers nobody ends the run: `None`
+  handed on would promote a deleted user's run to the system.
 - **A run belongs to whoever started it**, whose key is `actor_pk`. A subject learns of an
   impersonated run only if the binding's `can_read` says so.
 - **No declaration is copied onto the row.** `idempotent` and `atomic` are read from the
