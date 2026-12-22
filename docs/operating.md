@@ -86,7 +86,7 @@ status = read_run(orders, run_id, request.user)
 
 `read_run` returns a frozen `RunStatus`: `id`, `state`, `kind`, `output`, `progress`,
 `progress_message`, `refusal_code`, `refusal_detail`, `created_at`, `finished_at`. It never carries
-`params`, `carried`, `traceback`, `actor_pk` or `refusal_class`. The call's arguments and its presented
+`params`, `carried`, `traceback`, `actor_pk`, `people` or `refusal_class`. The call's arguments and its presented
 output are as sensitive as the call, so:
 
 1. the run's owner reads it, when the principal is not deactivated; or
@@ -95,6 +95,24 @@ output are as sensitive as the call, so:
 Anything else raises `NotPermitted`. So do an unknown id, a malformed one, and a run of another binding,
 with the same message, so an id cannot be probed for whether it exists. A deactivated principal is
 refused on both paths. A system run has no owner, so only `can_read` reads it.
+
+### Who reads an impersonated run
+
+The owner is whoever started the run. For a run enqueued with an `Impersonating` that is the actor, and with
+an `ActingFor` the first link. The subject, and a chain's later links, are refused: a customer does not learn
+of what staff ran as them unless the project says so. To let the subject read it, say it in `can_read`:
+
+```python
+def subject_reads(principal, run):
+    subject = (run.people or {}).get("subject")
+    return subject is not None and subject == ["user", str(getattr(principal, "pk", None))]
+
+
+orders = TaskBinding(name="orders", registry=order_specs, backend=backend, can_read=subject_reads)
+```
+
+Pass `read_run` the one person who is reading. An `Impersonating` or an `ActingFor` passed as the principal
+owns no run, not even one it started, and is refused unless `can_read` admits it.
 
 `state_of(binding, run_id)` is for trusted callers: the state alone, with no principal, or `None`
 for an id that is not that binding's.
@@ -122,7 +140,9 @@ expire the prefix in the storage itself. The same holds for an upload passed to 
 `SpecRun` is registered read-only. Nobody adds, changes or deletes a run, and there are no actions
 (an admin action skips the change permission). The list shows state, spec, binding, actor, attempts
 and times, and filters by state and binding. `params`, `carried` and `output` are hidden because they
-hold what the call was given and returned; the `traceback` shows, for triage.
+hold what the call was given and returned; the `traceback` shows, for triage. A run's page also shows
+`people`, the keys of everyone a run for several people names: `actor_pk` alone would read as the staff
+member's own run.
 
 To show the payloads, subclass the admin and set the flag:
 

@@ -112,6 +112,18 @@ def test_a_hidden_payload_cannot_be_queried_through_the_url(
     assert response.status_code == 400
 
 
+def test_whom_a_run_was_for_shows_beside_its_actor(
+    admin_client: Client, make_binding: Callable[..., TaskBinding], make_run: MakeRun, owner: User
+) -> None:
+    # Hidden, the page would tell an operator the run was the staff member's own.
+    people = {"actor": ["user", str(owner.pk)], "subject": ["user", "subject-key"]}
+    impersonated = make_run(make_binding(), owner, people=people)
+
+    content = admin_client.get(_urls(impersonated)["change"]).content.decode()
+
+    assert "subject-key" in content
+
+
 def test_a_column_that_shows_can_still_be_queried_through_the_url(
     admin_client: Client, run: SpecRun
 ) -> None:
