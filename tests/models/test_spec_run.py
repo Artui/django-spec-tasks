@@ -25,6 +25,7 @@ def test_the_columns_are_the_call_and_the_queue_s_bookkeeping() -> None:
         "spec_name",
         "params",
         "actor_pk",
+        "people",
         "carried",
         "state",
         "attempts",

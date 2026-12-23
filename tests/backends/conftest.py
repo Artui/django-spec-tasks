@@ -11,6 +11,11 @@ from django.test.utils import override_settings
 
 from django_spec_tasks.backends import celery_backend, django_tasks_backend
 
+try:
+    from django.tasks import task_backends
+except ImportError:
+    from django_tasks import task_backends
+
 
 @pytest.fixture
 def run_spec(monkeypatch: pytest.MonkeyPatch) -> mock.Mock:
@@ -31,11 +36,6 @@ def reset_task_backends(handler: Any) -> None:
 @pytest.fixture
 def tasks() -> Iterator[Callable[..., Any]]:
     """Point ``TASKS`` at backends of the test's choosing, on whichever framework imported."""
-    try:
-        from django.tasks import task_backends
-    except ImportError:
-        from django_tasks import task_backends
-
     with ExitStack() as stack:
 
         def configure(**aliases: str | dict[str, Any]) -> Any:

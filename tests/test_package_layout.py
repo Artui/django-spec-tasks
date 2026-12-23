@@ -9,14 +9,12 @@ _PACKAGE = Path(django_spec_tasks.__file__).parent
 _ROOT_FILES = {
     "__init__.py",
     "__init__.pyi",
-    "admin.py",
     "apps.py",
-    "checks.py",
     "py.typed",
     "version.py",
 }
-# The two whose ``__init__.py`` has a job: Django finds a model through ``models``.
-_REEXPORTING = {_PACKAGE, _PACKAGE / "models"}
+# Django finds a model or an admin through its package, and ``checks`` keeps its old path.
+_REEXPORTING = {_PACKAGE, *(_PACKAGE / name for name in ("admin", "checks", "models"))}
 
 
 def test_the_root_holds_only_what_the_framework_names_and_the_version() -> None:

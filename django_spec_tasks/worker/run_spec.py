@@ -28,6 +28,7 @@ from django_spec_tasks.models.storable_json import storable_json
 from django_spec_tasks.storage.utils import save_file_result, swap_file_keys
 from django_spec_tasks.types.run_state import RunState
 from django_spec_tasks.version import __version__
+from django_spec_tasks.worker.principal_of import principal_of
 from django_spec_tasks.worker.row_progress import RowProgress
 from django_spec_tasks.worker.run_state_for import run_state_for
 
@@ -41,7 +42,8 @@ def run_spec(run_id: str) -> None:
     whether a run may run again is read from the row, by the sweep.
 
     A message for a row that is not ``PENDING`` costs one query and runs nothing. Otherwise
-    the row is claimed, the principal resolved, and the spec called through the kernel's
+    the row is claimed, the principal resolved (everyone in the row's ``people``, when it
+    names several), and the spec called through the kernel's
     ``dispatch`` and ``present``, so the worker re-checks everything enqueue checked and the
     Validator runs for the first time. The row ends in the state
     [`run_state_for`][django_spec_tasks.worker.run_state_for.run_state_for] gives what was
@@ -103,7 +105,7 @@ def _claim(run: SpecRun, binding: TaskBinding) -> bool:
 def _run_claimed(run: SpecRun, binding: TaskBinding, spec: Any) -> None:
     """The claimed row's call and its ending, under the spec's transaction rules."""
     try:
-        principal = None if run.actor_pk is None else binding.resolve_actor(run.actor_pk)
+        principal = principal_of(run, binding)
     except Exception as error:
         _end(run, binding, _ending_for(error))
         return

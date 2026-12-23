@@ -6,6 +6,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
+import django_service_specs
 import pytest
 
 import django_spec_tasks
@@ -106,3 +107,20 @@ def test_the_ratchet_refuses_a_copy_importing(
 )
 def test_the_ratchet_accepts_a_copy_importing(tmp_path: Path, relative: str, line: str) -> None:
     assert imports_out_of_bounds(_copy_with(tmp_path, relative, line)) == []
+
+
+def _kernel_names() -> set[tuple[str, str]]:
+    return {
+        (path.name, alias.name)
+        for path in _PACKAGE.rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ImportFrom) and node.module == "django_service_specs"
+        for alias in node.names
+    }
+
+
+def test_every_kernel_import_is_a_name_the_kernel_exports() -> None:
+    # The ratchet reads the module alone, so ``import schema`` off the root passes it.
+    taken = _kernel_names()
+    assert ("run_spec.py", "dispatch") in taken
+    assert {name for _, name in taken} <= set(django_service_specs.__all__)

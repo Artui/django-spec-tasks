@@ -2,6 +2,54 @@
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-22
+
+### Added
+
+- **A run may be for more than one person.** `enqueue(actor=)` takes the kernel's `Impersonating` or
+  `ActingFor`, and the worker looks everyone up again and dispatches the same shape. An impersonated
+  run runs as the subject, with the actor handed to code that names `impersonator`. The kernel's
+  `SERVICE_SPECS_IMPERSONATION_POLICY` is asked at `enqueue` and again in the worker. A right
+  withdrawn in between, or one person deleted or deactivated, ends the run `AUTHORIZATION_LAPSED`,
+  and it never runs as whoever remains.
+  - Each person is a saved row of `AUTH_USER_MODEL`; anyone else is a `TypeError` before a row
+    exists. Each goes through the binding's `resolve_actor`.
+  - **The run belongs to whoever started it.** `actor_pk` is the actor's key, or the first link's.
+    The subject, and a chain's later links, read the run only if the binding's `can_read` says so.
+  - `carry` and `around_run` are handed the `Impersonating` or the `ActingFor`. One that reads
+    `.pk` off its principal needs to pick a person before you enqueue for two.
+- **`SpecRun.people`**, a nullable JSON column holding a `(kind, id)` pair for each person, with a
+  migration. It is null for a plain user, a system run and every older row, which run by `actor_pk`.
+  The admin shows it on a run's page.
+
+  **Upgrade in this order: migrate, update every worker, then enqueue for two people.** A 0.5.0
+  worker does not read the column, and would run such a row as the staff member alone.
+
+### Changed
+
+- **Requires `django-service-specs>=0.50.0`** (from 0.49.0). **Breaking there: `impersonator` is a
+  reserved name.** A spec or a seed of your own that declares it is refused where it is declared, so
+  rename it, and a callable that takes it is handed the staff member or `None`.
+- **Breaking for a custom `resolve_actor` that answers `None`, an anonymous user or anything with
+  no `pk`: the run now ends `AUTHORIZATION_LAPSED`** with `PrincipalUnavailable`. It used to go on:
+  `None` ran it as the system run, which a spec may admit where it would refuse the user, and
+  anything else was handed to the spec as the principal. Raise `PrincipalUnavailable` or answer a
+  user with a `pk`, and enqueue with `actor=None` what is meant to run as the system. The default
+  resolver is unaffected.
+
+### Fixed
+
+- **A user subclass with a primary key of its own is recorded by the user model's key.** Multi-table
+  inheritance with a separate `parent_link` gave a run the child's key, which the worker looked up
+  among users, finding someone else or nobody. `read_run` matches the owner the same way. A row already
+  written keeps the key it holds: check any such run that is still pending.
+
+### Removed
+
+- **Python 3.10.** `requires-python` is `>=3.11`; Python 3.10 reached its end of life in October
+  2026. 0.5.0 is the last release that supports it, and pip keeps an install on 3.10 there. No
+  supported Django version is dropped.
+
 ## [0.5.0] — 2026-12-22
 
 ### Changed
@@ -83,7 +131,8 @@
 - `SpecRun` is registered read-only in the admin: no add, change, delete or actions; `params`, `carried` and `output` are hidden, and refused as URL lookups, unless a subclass sets `show_payloads`.
 - A page on composing with django-domain-events with no import in either direction: an event starting a run, a service firing inside a run, a run finishing and firing an event, and a delayed run, built on `carry=`, `around_run=` and `on_finish=`; it states the one-database condition, that a replay is a new run, attribution against authorization, and why a run is not a delivery.
 
-[Unreleased]: https://github.com/Artui/django-spec-tasks/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-tasks/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Artui/django-spec-tasks/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Artui/django-spec-tasks/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Artui/django-spec-tasks/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Artui/django-spec-tasks/compare/v0.2.0...v0.3.0

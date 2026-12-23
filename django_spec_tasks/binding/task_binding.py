@@ -36,7 +36,10 @@ class TaskBinding:
         registry: Where enqueue and the worker find a spec by name.
         backend: Where a run's code executes.
         resolve_actor: Turns a row's ``actor_pk`` into the principal. Raises
-            ``PrincipalUnavailable`` for anyone who may no longer act.
+            ``PrincipalUnavailable`` for anyone who may no longer act. Called once for a
+            plain user, and once for each person of an ``Impersonating`` or an ``ActingFor``.
+            Answering nobody (``None``, an anonymous user, or anything with no ``pk``) ends
+            the run as unavailable. A system run never calls it.
         pool_seeds: The same set here, at enqueue and in the worker, so the seed checks
             agree between them.
         lease: How long a claimed run may take. Sized to the binding's longest run: a
@@ -47,14 +50,18 @@ class TaskBinding:
         max_attempts: How many claims an idempotent run gets before it is abandoned.
         max_output_bytes: Past this, a run ends ``OUTPUT_TOO_LARGE``. Output is never
             truncated.
-        can_read: ``(principal, run) -> bool``, consulted beside the run's owner.
+        can_read: ``(principal, run) -> bool``, consulted beside the run's owner. The
+            owner is whoever started the run, so the subject of an impersonated run, and
+            the later links of a chain, read it only if this says so.
         progress_using: A database alias progress is written through, which is what
             makes it visible during an ``atomic=True`` run. A second connection to the same
             database: on any other it finds no row, and writes nothing.
         carry: ``(actor) -> JSON mapping``, recorded on the row at enqueue and handed
-            to the call context in both processes.
+            to the call context in both processes. ``actor`` is what ``enqueue`` was
+            given, an ``Impersonating`` or an ``ActingFor`` included, and is not yet judged.
         around_run: ``(run, principal) -> context manager`` around ``dispatch`` and
-            ``present``.
+            ``present``. ``principal`` is what ``dispatch`` is handed, an ``Impersonating``
+            or an ``ActingFor`` included, and is not yet judged again.
         on_finish: ``(run) -> None``, inside the transaction of the terminal write.
     """
 

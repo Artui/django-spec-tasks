@@ -19,8 +19,11 @@ returns no result: whether a run may run again is read from the row.
 3. **Claim.** One conditional `UPDATE` to `RUNNING`, committed alone before anything runs. Losing it
    ends the call. Two copies of a message cannot both win, and a copy cannot run a row another
    attempt finished.
-4. **Resolve.** `actor_pk` null means the principal is `None`, never `AnonymousUser`, and a spec gated
-   on a principal refuses it. Otherwise `binding.resolve_actor(actor_pk)`.
+4. **Resolve.** `actor_pk` null means a system run: the principal is `None`, never `AnonymousUser`, and a
+   spec gated on a principal refuses it. Otherwise `binding.resolve_actor(actor_pk)`, or, when `people` is
+   set, one call for [each person in it](#a-run-for-more-than-one-person). An answer of `None`, an anonymous
+   user or anything with no `pk` ends the run `AUTHORIZATION_LAPSED`, with `refusal_class`
+   `PrincipalUnavailable`: a run enqueued for someone never runs as the system.
 5. **Run.** `dispatch`, then `present`, inside `around_run`. Everything enqueue checked is checked again,
    and the Validator runs for the first time.
 6. **Record.** A write conditioned on `(pk, state, attempts)`, then `on_finish`, in one transaction.
@@ -36,6 +39,22 @@ by then ends a service spec's run `REFUSED` with `refusal_class` `ServiceNotFoun
 and a selector's `SUCCEEDED` with `kind="not_found"` and no output, as a selector finding nothing does. A `build`
 that refuses the actor ends it `AUTHORIZATION_LAPSED`, as any check does. At `enqueue` a scope that does
 not exist raises the kernel's `ContextRowNotFound`, and writes no row.
+
+### A run for more than one person
+
+A row whose `people` is set was enqueued with an `Impersonating` or an `ActingFor`. The worker resolves each
+person through `binding.resolve_actor`, with their key as a string, and hands `dispatch` the same shape, so
+an impersonated run runs as the subject and `impersonator` is the actor. Nothing is trusted from the enqueue:
+
+| By the time it runs | The run ends |
+| --- | --- |
+| the impersonation policy, or a permission check asked of the subject or of any link, refuses | `AUTHORIZATION_LAPSED` |
+| any one person is deleted or deactivated, or `resolve_actor` answers `None` or an anonymous user for them | `AUTHORIZATION_LAPSED`, with `refusal_class` `PrincipalUnavailable` |
+| `people` holds anything `enqueue` does not write, other than a JSON `null` | `FAILED` |
+
+It never falls back to running as `actor_pk`, nor as the people who remain. A row with `people` null, which is
+every row from before the column, runs as its `actor_pk`. A JSON `null` there loads as the same `None`, so such
+a row runs by `actor_pk` too.
 
 ## The transaction
 
@@ -66,7 +85,7 @@ binding's `lease` is sized to its longest run.
 | Raised | State | Why |
 | --- | --- | --- |
 | `NotPermitted`, `PermissionCheckDenied` | `AUTHORIZATION_LAPSED` | authorized at enqueue, refused now: access changed, the code did not break |
-| `PrincipalUnavailable` | `AUTHORIZATION_LAPSED` | deleted, malformed or deactivated in the window |
+| `PrincipalUnavailable` | `AUTHORIZATION_LAPSED` | deleted, malformed or deactivated in the window, or `resolve_actor` answered nobody |
 | `InvalidArguments` | `INVALID` | the Validator runs only here |
 | `DispatchError`, and any later subclass | `INVALID` | a refusal of the call |
 | `ServiceValidationError` | `INVALID` | the service's word for bad input |
@@ -161,9 +180,11 @@ starts from nothing rather than from what the attempt before it reported.
 
 ## The seams
 
-`around_run(run, principal)` is entered before `dispatch` and left after `present`, and is handed what the
+`around_run(run, principal)` is handed what `dispatch` is, so for a run for several people that is the
+`Impersonating` or the `ActingFor`. It is entered before `dispatch` and left after `present`, and is handed what the
 call raises. It may not swallow it: with no result to record, a run whose seam swallowed its exception ends
-`FAILED` rather than `SUCCEEDED` with nothing to show.
+`FAILED` rather than `SUCCEEDED` with nothing to show. Being entered first, it runs before the policy and
+the permission checks are asked again: do nothing there on a subject's behalf.
 
 `on_finish(run)` runs inside the terminal transaction and reads the row as a reader would. Raising from it is
 a bug in the project: the terminal write rolls back with it, and the exception reaches the worker. The row

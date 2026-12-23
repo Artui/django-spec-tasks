@@ -12,7 +12,7 @@ It returns the run's id as a string. `actor` is required: pass `None` for a syst
 
 ## What enqueue refuses
 
-Everything that can be refused while the caller is still on the stack is, and a refusal writes no row and sends nothing. A refusal spends no query: the kernel's prelude (`check_call`) reads the call and the principal and touches no table.
+Everything that can be refused while the caller is still on the stack is, and a refusal writes no row and sends nothing. A refusal spends no query: the kernel's prelude (`check_call`) reads the call and the principal and touches no table. An impersonation policy or a `carry` of the project's own may query.
 
 | The call | Raises |
 | --- | --- |
@@ -20,7 +20,9 @@ Everything that can be refused while the caller is still on the stack is, and a 
 | a `file` parameter, at any depth, given anything but a string, or a key `default_storage` does not hold | `TypeError`, naming the parameter's path |
 | a spec registered after the binding was built that the binding would have refused (below) | `ImproperlyConfigured`, naming the binding and the spec |
 | an `actor` with no primary key, such as `AnonymousUser` | `TypeError`, naming `actor=None` |
-| a deactivated `actor` | `PrincipalUnavailable` |
+| an `Impersonating` or an `ActingFor` naming someone who is no saved row of `AUTH_USER_MODEL` | `TypeError`, naming the type |
+| a deactivated `actor`, or anyone deactivated in an `Impersonating` or an `ActingFor` | `PrincipalUnavailable` |
+| an `Impersonating` the project's policy or the spec's `allow_impersonation` refuses | `NotPermitted` |
 | an unknown, missing, mistyped or out-of-choices argument | `InvalidArguments` |
 | a principal the spec's class-level permissions refuse | `NotPermitted` |
 | a parameter or carried value that JSON would change, or that a JSON column cannot hold (`NaN`, `inf`, a NUL character, half a surrogate pair) | `TypeError`, naming the key |
@@ -28,6 +30,26 @@ Everything that can be refused while the caller is still on the stack is, and a 
 The check of the call is the kernel's own, run with the binding's `pool_seeds`. Nothing it grants crosses to the worker: the worker checks again.
 
 **The Validator does not run at enqueue.** A stock one queries, needs the row it acts on, and its answer would not hold by the time a worker ran. The worker runs the whole of it.
+
+### A run for more than one person
+
+`actor` also takes the kernel's two principals that name several people. The worker looks everyone up again and dispatches the same shape:
+
+```python
+from django_service_specs import ActingFor, Impersonating
+
+# Runs as the customer; code naming ``impersonator`` is handed the staff member.
+enqueue(orders, "refund_order", {"order": "7"}, actor=Impersonating(actor=staff, subject=customer))
+
+# Runs only while every link may run it; ``user`` is the chain.
+enqueue(orders, "refund_order", {"order": "7"}, actor=ActingFor((staff, customer)))
+```
+
+The row's `people` column holds a `(kind, id)` pair for each person, by the name of their side for an impersonation and as a list under `acting_for` for a chain. It is null for a plain user and for a system run. A user's key is the value of the user model's own key field, even on a subclass that declares another primary key. `actor_pk` holds the first person's key, the staff member here, so the run is theirs to read and [not the customer's](operating.md#who-reads-an-impersonated-run).
+
+An impersonation needs the kernel's `SERVICE_SPECS_IMPERSONATION_POLICY`. It is asked at `enqueue` and again in the worker, so a right withdrawn in between [ends the run](worker.md#a-run-for-more-than-one-person).
+
+**Upgrading to 0.6.0: migrate, update every worker, and only then enqueue for two people.** A 0.5.0 worker does not read `people`, so it would run such a row as the staff member alone.
 
 ### A spec the binding refuses
 
@@ -57,7 +79,7 @@ Both directions use `default_storage`: a project whose uploads live elsewhere sa
 
 A queue stores JSON, and what it hands a worker is what survived. Django Tasks accepts some values that do not survive: a tuple comes back a list, bytes a string, a mapping with integer keys keeps them in one backend and loses them in the next. `enqueue` compares each parameter with its own round trip and refuses the difference, so the parameters a worker sees are the ones the caller wrote. Pass what a JSON body would carry.
 
-`binding.carry(actor)`, when set, is held to the same rule. Its result is recorded on the row and offered to the call context as `carried`, here and again in the worker, so a seed resolver reads the same value in both.
+`binding.carry(actor)`, when set, is held to the same rule. It is handed the `actor` as given, so for a run naming several people that is the `Impersonating` or the `ActingFor`, before the policy has been asked. Its result is recorded on the row and offered to the call context as `carried`, here and again in the worker, so a seed resolver reads the same value in both.
 
 ## When the message is sent
 

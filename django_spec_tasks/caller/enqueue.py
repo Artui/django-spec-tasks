@@ -16,6 +16,7 @@ from django_service_specs import (
 
 from django_spec_tasks.binding.task_binding import TaskBinding
 from django_spec_tasks.binding.utils import refuse_unrunnable_spec
+from django_spec_tasks.caller.actor_columns import actor_columns
 from django_spec_tasks.models.spec_run import SpecRun
 from django_spec_tasks.models.storable_json import storable_json
 from django_spec_tasks.storage.utils import swap_file_keys
@@ -40,6 +41,12 @@ def enqueue(
     refuses by its own permissions; leaving it out is a ``TypeError``, so an unauthenticated
     call cannot become a system run by omission.
 
+    An ``Impersonating`` or an ``ActingFor`` is recorded person by person, in the row's
+    ``people``, and the worker looks everyone up again and dispatches the same shape. The
+    run belongs to its first person, the one really acting: a subject reads it only through
+    the binding's ``can_read``. The project's impersonation policy is asked here and again
+    in the worker.
+
     A ``file`` parameter takes the key of a file ``default_storage`` holds, at any depth,
     and the worker hands the Validator that file opened. The Validator does not run here.
     A stock one queries, needs the row it acts on, and its answer would not hold by the
@@ -52,12 +59,14 @@ def enqueue(
         LookupError: The binding's registry holds no spec of that name.
         TypeError: A ``file`` parameter is given something other than a storage key, or
             a key ``default_storage`` does not hold or refuses to look up; ``actor`` is a
-            principal with no primary key (an anonymous user); or ``params`` or the carried
-            values would change on their way through JSON.
-        PrincipalUnavailable: ``actor`` is deactivated.
+            principal with no primary key (an anonymous user), or names someone who is
+            no saved row of ``AUTH_USER_MODEL`` in an ``Impersonating`` or an ``ActingFor``;
+            or ``params`` or the carried values would change on their way through JSON.
+        PrincipalUnavailable: ``actor`` is deactivated, or anyone it names is.
         InvalidArguments: ``params`` do not fit the spec.
         ContextRowNotFound: The spec's context arguments name a scope that does not exist.
-        NotPermitted: ``actor`` fails the spec's class-level permissions, or its ``build`` refuses.
+        NotPermitted: ``actor`` fails the spec's class-level permissions, or its ``build``
+            refuses, or the impersonation policy or the spec's ``allow_impersonation`` does.
         ImproperlyConfigured: A spec registered after the binding was built is one the
             binding would have refused: it presents a list of files, or the kernel's
             ``check_seeds`` refuses it under the binding's pool seeds.
@@ -68,12 +77,7 @@ def enqueue(
     spec = registered.spec
     refuse_unrunnable_spec(binding.name, spec_name, spec, binding.pool_seeds)
 
-    if actor is not None and getattr(actor, "pk", None) is None:
-        raise TypeError(
-            f"actor {actor!r} has no primary key, so the worker could not load it. Pass "
-            "actor=None for a system run; an unauthenticated call is not one."
-        )
-
+    recorded = actor_columns(actor)
     carried = dict(binding.carry(actor)) if binding.carry is not None else {}
     _require_json_round_trip(carried, "carried value")
 
@@ -93,9 +97,9 @@ def enqueue(
         binding=binding.name,
         spec_name=spec_name,
         params=dict(params),
-        actor_pk=None if actor is None else str(actor.pk),
         carried=carried,
         state=RunState.PENDING,
+        **recorded,
     )
     run_id = str(run.pk)
     transaction.on_commit(lambda: binding.backend.enqueue(run_id), using=alias, robust=True)
