@@ -363,6 +363,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-run-for-more-than-one-person" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A run for more than one person
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-spec-the-binding-refuses" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -616,6 +627,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-run-for-more-than-one-person" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A run for more than one person
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-spec-the-binding-refuses" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -747,7 +769,7 @@
 </span></code></pre></div>
 <p>It returns the run's id as a string. <code>actor</code> is required: pass <code>None</code> for a system run, which the spec admits or refuses by its own permissions. Leaving the argument out is a <code>TypeError</code>, so an unauthenticated call cannot become a system run by omission.</p>
 <h2 id="what-enqueue-refuses">What enqueue refuses<a class="headerlink" href="#what-enqueue-refuses" title="Permanent link">&para;</a></h2>
-<p>Everything that can be refused while the caller is still on the stack is, and a refusal writes no row and sends nothing. A refusal spends no query: the kernel's prelude (<code>check_call</code>) reads the call and the principal and touches no table.</p>
+<p>Everything that can be refused while the caller is still on the stack is, and a refusal writes no row and sends nothing. A refusal spends no query: the kernel's prelude (<code>check_call</code>) reads the call and the principal and touches no table. An impersonation policy or a <code>carry</code> of the project's own may query.</p>
 <table>
 <thead>
 <tr>
@@ -773,8 +795,16 @@
 <td><code>TypeError</code>, naming <code>actor=None</code></td>
 </tr>
 <tr>
-<td>a deactivated <code>actor</code></td>
+<td>an <code>Impersonating</code> or an <code>ActingFor</code> naming someone who is no saved row of <code>AUTH_USER_MODEL</code></td>
+<td><code>TypeError</code>, naming the type</td>
+</tr>
+<tr>
+<td>a deactivated <code>actor</code>, or anyone deactivated in an <code>Impersonating</code> or an <code>ActingFor</code></td>
 <td><code>PrincipalUnavailable</code></td>
+</tr>
+<tr>
+<td>an <code>Impersonating</code> the project's policy or the spec's <code>allow_impersonation</code> refuses</td>
+<td><code>NotPermitted</code></td>
 </tr>
 <tr>
 <td>an unknown, missing, mistyped or out-of-choices argument</td>
@@ -792,6 +822,19 @@
 </table>
 <p>The check of the call is the kernel's own, run with the binding's <code>pool_seeds</code>. Nothing it grants crosses to the worker: the worker checks again.</p>
 <p><strong>The Validator does not run at enqueue.</strong> A stock one queries, needs the row it acts on, and its answer would not hold by the time a worker ran. The worker runs the whole of it.</p>
+<h3 id="a-run-for-more-than-one-person">A run for more than one person<a class="headerlink" href="#a-run-for-more-than-one-person" title="Permanent link">&para;</a></h3>
+<p><code>actor</code> also takes the kernel's two principals that name several people. The worker looks everyone up again and dispatches the same shape:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_service_specs</span><span class="w"> </span><span class="kn">import</span> <span class="n">ActingFor</span><span class="p">,</span> <span class="n">Impersonating</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1"># Runs as the customer; code naming ``impersonator`` is handed the staff member.</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">enqueue</span><span class="p">(</span><span class="n">orders</span><span class="p">,</span> <span class="s2">"refund_order"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"order"</span><span class="p">:</span> <span class="s2">"7"</span><span class="p">},</span> <span class="n">actor</span><span class="o">=</span><span class="n">Impersonating</span><span class="p">(</span><span class="n">actor</span><span class="o">=</span><span class="n">staff</span><span class="p">,</span> <span class="n">subject</span><span class="o">=</span><span class="n">customer</span><span class="p">))</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="c1"># Runs only while every link may run it; ``user`` is the chain.</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">enqueue</span><span class="p">(</span><span class="n">orders</span><span class="p">,</span> <span class="s2">"refund_order"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"order"</span><span class="p">:</span> <span class="s2">"7"</span><span class="p">},</span> <span class="n">actor</span><span class="o">=</span><span class="n">ActingFor</span><span class="p">((</span><span class="n">staff</span><span class="p">,</span> <span class="n">customer</span><span class="p">)))</span>
+</span></code></pre></div>
+<p>The row's <code>people</code> column holds a <code>(kind, id)</code> pair for each person, by the name of their side for an impersonation and as a list under <code>acting_for</code> for a chain. It is null for a plain user and for a system run. A user's key is the value of the user model's own key field, even on a subclass that declares another primary key. <code>actor_pk</code> holds the first person's key, the staff member here, so the run is theirs to read and <a href="../operating/#who-reads-an-impersonated-run">not the customer's</a>.</p>
+<p>An impersonation needs the kernel's <code>SERVICE_SPECS_IMPERSONATION_POLICY</code>. It is asked at <code>enqueue</code> and again in the worker, so a right withdrawn in between <a href="../worker/#a-run-for-more-than-one-person">ends the run</a>.</p>
+<p><strong>Upgrading to 0.6.0: migrate, update every worker, and only then enqueue for two people.</strong> A 0.5.0 worker does not read <code>people</code>, so it would run such a row as the staff member alone.</p>
 <h3 id="a-spec-the-binding-refuses">A spec the binding refuses<a class="headerlink" href="#a-spec-the-binding-refuses" title="Permanent link">&para;</a></h3>
 <p>Some declarations cannot hold as written. <code>TaskBinding</code> refuses such a spec where it is built, naming the binding and the spec:</p>
 <ul>
@@ -801,15 +844,15 @@
 <p>A binding is usually built in a <code>spec_tasks</code> module, so the project fails at startup rather than at a call. A refused binding is not registered. The seeds are the binding's, so a spec one binding refuses may be sound on another. A spec registered on the registry after the binding was built is checked by <code>enqueue</code>, before any row is written.</p>
 <h3 id="a-file-crosses-as-a-storage-key">A file crosses as a storage key<a class="headerlink" href="#a-file-crosses-as-a-storage-key" title="Permanent link">&para;</a></h3>
 <p>An upload is a live object, and a queue carries JSON. Save it with <code>default_storage</code> first and pass the name it returns where the spec declares the <code>file</code> parameter:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">key</span> <span class="o">=</span> <span class="n">default_storage</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="sa">f</span><span class="s2">"uploads/</span><span class="si">{</span><span class="n">upload</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">upload</span><span class="p">)</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">enqueue</span><span class="p">(</span><span class="n">imports</span><span class="p">,</span> <span class="s2">"import_orders"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"attachment"</span><span class="p">:</span> <span class="n">key</span><span class="p">},</span> <span class="n">actor</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">user</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">key</span> <span class="o">=</span> <span class="n">default_storage</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="sa">f</span><span class="s2">"uploads/</span><span class="si">{</span><span class="n">upload</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">upload</span><span class="p">)</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">enqueue</span><span class="p">(</span><span class="n">imports</span><span class="p">,</span> <span class="s2">"import_orders"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"attachment"</span><span class="p">:</span> <span class="n">key</span><span class="p">},</span> <span class="n">actor</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">user</span><span class="p">)</span>
 </span></code></pre></div>
 <p><code>enqueue</code> asks <code>default_storage.exists(key)</code> for each <code>file</code> parameter, at any depth (in an array, in an object, in an array of objects), and refuses a key it does not hold, or one storage refuses to look up (such as <code>../outside.csv</code> on <code>FileSystemStorage</code>), with a <code>TypeError</code> naming the path, such as <code>'rows[1].doc'</code>. The row stores the key as given. The worker opens it with <code>default_storage.open(key)</code> and hands the Validator that <code>File</code> in the parameter's place, so the spec reads an opened file exactly as it would an upload; every file it opened is closed once the call, <code>present</code> and the saving of a file result have returned or raised. A key deleted between the enqueue and the run makes the open raise, and the run ends <code>FAILED</code>.</p>
 <p><code>enqueue</code> checks that a key exists, never whose it is: a view that forwards a key a user sent lets the spec open any file <code>default_storage</code> holds. Pass the key your own code saved, or check the caller's claim to it before <code>enqueue</code>.</p>
 <p>Both directions use <code>default_storage</code>: a project whose uploads live elsewhere saves a copy there. Nothing here deletes the key; the upload's lifetime is the project's.</p>
 <h3 id="what-json-would-change">What JSON would change<a class="headerlink" href="#what-json-would-change" title="Permanent link">&para;</a></h3>
 <p>A queue stores JSON, and what it hands a worker is what survived. Django Tasks accepts some values that do not survive: a tuple comes back a list, bytes a string, a mapping with integer keys keeps them in one backend and loses them in the next. <code>enqueue</code> compares each parameter with its own round trip and refuses the difference, so the parameters a worker sees are the ones the caller wrote. Pass what a JSON body would carry.</p>
-<p><code>binding.carry(actor)</code>, when set, is held to the same rule. Its result is recorded on the row and offered to the call context as <code>carried</code>, here and again in the worker, so a seed resolver reads the same value in both.</p>
+<p><code>binding.carry(actor)</code>, when set, is held to the same rule. It is handed the <code>actor</code> as given, so for a run naming several people that is the <code>Impersonating</code> or the <code>ActingFor</code>, before the policy has been asked. Its result is recorded on the row and offered to the call context as <code>carried</code>, here and again in the worker, so a seed resolver reads the same value in both.</p>
 <h2 id="when-the-message-is-sent">When the message is sent<a class="headerlink" href="#when-the-message-is-sent" title="Permanent link">&para;</a></h2>
 <p>The row is written in the caller's transaction and the backend is asked on commit:</p>
 <ul>
@@ -821,17 +864,17 @@
 <h2 id="choosing-a-backend">Choosing a backend<a class="headerlink" href="#choosing-a-backend" title="Permanent link">&para;</a></h2>
 <p>Name the backend on the binding. It is never chosen by what imports: <code>django.tasks</code> imports on any Django 6, and its default backend runs a task inline on the caller's thread, so a choice by availability would pick that in a project running Celery.</p>
 <h3 id="django-tasks">Django Tasks<a class="headerlink" href="#django-tasks" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_spec_tasks.backends.django_tasks_backend</span><span class="w"> </span><span class="kn">import</span> <span class="n">DjangoTasksBackend</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">orders</span> <span class="o">=</span> <span class="n">TaskBinding</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"orders"</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">DjangoTasksBackend</span><span class="p">())</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_spec_tasks.backends.django_tasks_backend</span><span class="w"> </span><span class="kn">import</span> <span class="n">DjangoTasksBackend</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">orders</span> <span class="o">=</span> <span class="n">TaskBinding</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"orders"</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">DjangoTasksBackend</span><span class="p">())</span>
 </span></code></pre></div>
 <p><code>DjangoTasksBackend(alias="default", queue=None)</code> sends to the <code>TASKS</code> entry <code>alias</code>, and to <code>queue</code> on it when one is named. The framework is <code>django.tasks</code> from Django 6.0 and the <code>django-tasks</code> backport below it; install the backport with the <code>django-tasks</code> extra.</p>
 <p>The module defines its task at the top level, as Django Tasks requires: a worker finds a task again by its dotted path, which must resolve to the task itself. The task is built against the <code>default</code> entry of <code>TASKS</code>, as any <code>@task</code> is, so <code>TASKS</code> needs one.</p>
 <p><code>django.tasks</code> on its own is not a deployment. Core ships <code>ImmediateBackend</code>, which runs the task on the caller's thread, and <code>DummyBackend</code>, which runs nothing; it has no worker and no durable backend. For production run <code>django-tasks-db</code> and its <code>db_worker</code>, or use Celery.</p>
 <h3 id="celery">Celery<a class="headerlink" href="#celery" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_spec_tasks.backends.celery_backend</span><span class="w"> </span><span class="kn">import</span> <span class="n">CeleryBackend</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">orders</span> <span class="o">=</span> <span class="n">TaskBinding</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"orders"</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">CeleryBackend</span><span class="p">())</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_spec_tasks.backends.celery_backend</span><span class="w"> </span><span class="kn">import</span> <span class="n">CeleryBackend</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">orders</span> <span class="o">=</span> <span class="n">TaskBinding</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"orders"</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">CeleryBackend</span><span class="p">())</span>
 </span></code></pre></div>
 <p><code>CeleryBackend(queue=None)</code> sends the run, with the run's id as Celery's <code>task_id</code> so a log line names the run. Install the <code>celery</code> extra.</p>
 <p>The task is registered under the name <code>django_spec_tasks.run_spec</code>, spelled out and never derived from the module path, because messages already on a broker carry it. It is registered by importing the module, which the app does in <code>ready()</code> whenever <code>celery</code> is installed: a worker finds a message's task in its own registry, so a task built later, inside a call, would pass every test that sends and runs in one process and be missing from every real worker. Route it with <code>task_routes</code>, keyed by that name.</p>

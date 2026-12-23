@@ -452,6 +452,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Reading a run">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#who-reads-an-impersonated-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who reads an impersonated run
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -634,6 +651,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Reading a run">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#who-reads-an-impersonated-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who reads an impersonated run
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -796,7 +830,7 @@ row. Under <code>atomic=True</code> its effects roll back; under <code>atomic=Fa
 </span></code></pre></div>
 <p><code>read_run</code> returns a frozen <code>RunStatus</code>: <code>id</code>, <code>state</code>, <code>kind</code>, <code>output</code>, <code>progress</code>,
 <code>progress_message</code>, <code>refusal_code</code>, <code>refusal_detail</code>, <code>created_at</code>, <code>finished_at</code>. It never carries
-<code>params</code>, <code>carried</code>, <code>traceback</code>, <code>actor_pk</code> or <code>refusal_class</code>. The call's arguments and its presented
+<code>params</code>, <code>carried</code>, <code>traceback</code>, <code>actor_pk</code>, <code>people</code> or <code>refusal_class</code>. The call's arguments and its presented
 output are as sensitive as the call, so:</p>
 <ol>
 <li>the run's owner reads it, when the principal is not deactivated; or</li>
@@ -805,10 +839,28 @@ output are as sensitive as the call, so:</p>
 <p>Anything else raises <code>NotPermitted</code>. So do an unknown id, a malformed one, and a run of another binding,
 with the same message, so an id cannot be probed for whether it exists. A deactivated principal is
 refused on both paths. A system run has no owner, so only <code>can_read</code> reads it.</p>
+<h3 id="who-reads-an-impersonated-run">Who reads an impersonated run<a class="headerlink" href="#who-reads-an-impersonated-run" title="Permanent link">&para;</a></h3>
+<p>The owner is whoever started the run. For a run enqueued with an <code>Impersonating</code> that is the actor, and with
+an <code>ActingFor</code> the first link. The subject, and a chain's later links, are refused: a customer does not learn
+of what staff ran as them unless the project says so. To let the subject read it, say it in <code>can_read</code>:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.contrib.auth</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_user_model</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="k">def</span><span class="w"> </span><span class="nf">subject_reads</span><span class="p">(</span><span class="n">principal</span><span class="p">,</span> <span class="n">run</span><span class="p">):</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="c1"># The user model's own key: a subclass of it may declare another primary key.</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="n">key</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">principal</span><span class="p">,</span> <span class="n">get_user_model</span><span class="p">()</span><span class="o">.</span><span class="n">_meta</span><span class="o">.</span><span class="n">pk</span><span class="o">.</span><span class="n">attname</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">subject</span> <span class="o">=</span> <span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">people</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subject"</span><span class="p">)</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="k">return</span> <span class="n">subject</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">subject</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"user"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">)]</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="n">orders</span> <span class="o">=</span> <span class="n">TaskBinding</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"orders"</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">order_specs</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">backend</span><span class="p">,</span> <span class="n">can_read</span><span class="o">=</span><span class="n">subject_reads</span><span class="p">)</span>
+</span></code></pre></div>
+<p>Pass <code>read_run</code> the one person who is reading. An <code>Impersonating</code> or an <code>ActingFor</code> passed as the principal
+owns no run, not even one it started, and is refused unless <code>can_read</code> admits it.</p>
 <p><code>state_of(binding, run_id)</code> is for trusted callers: the state alone, with no principal, or <code>None</code>
 for an id that is not that binding's.</p>
 <h2 id="pruning">Pruning<a class="headerlink" href="#pruning" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>manage.py<span class="w"> </span>prune_spec_runs<span class="w"> </span>--older-than<span class="w"> </span><span class="m">30</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>manage.py<span class="w"> </span>prune_spec_runs<span class="w"> </span>--older-than<span class="w"> </span><span class="m">30</span>
 </span></code></pre></div>
 <p>Deletes runs in a terminal state that finished more than the given number of days ago, in batches. It
 never deletes a <code>PENDING</code> or <code>RUNNING</code> row, however old. There is no default age, so the argument is
@@ -823,20 +875,22 @@ expire the prefix in the storage itself. The same holds for an upload passed to 
 <p><code>SpecRun</code> is registered read-only. Nobody adds, changes or deletes a run, and there are no actions
 (an admin action skips the change permission). The list shows state, spec, binding, actor, attempts
 and times, and filters by state and binding. <code>params</code>, <code>carried</code> and <code>output</code> are hidden because they
-hold what the call was given and returned; the <code>traceback</code> shows, for triage.</p>
+hold what the call was given and returned; the <code>traceback</code> shows, for triage. A run's page also shows
+<code>people</code>, the keys of everyone a run for several people names: <code>actor_pk</code> alone would read as the staff
+member's own run.</p>
 <p>To show the payloads, subclass the admin and set the flag:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.contrib</span><span class="w"> </span><span class="kn">import</span> <span class="n">admin</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_spec_tasks.admin</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpecRunAdmin</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_spec_tasks.models.spec_run</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpecRun</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="k">class</span><span class="w"> </span><span class="nc">PayloadSpecRunAdmin</span><span class="p">(</span><span class="n">SpecRunAdmin</span><span class="p">):</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    <span class="n">show_payloads</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="n">admin</span><span class="o">.</span><span class="n">site</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">SpecRun</span><span class="p">)</span>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="n">admin</span><span class="o">.</span><span class="n">site</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">SpecRun</span><span class="p">,</span> <span class="n">PayloadSpecRunAdmin</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.contrib</span><span class="w"> </span><span class="kn">import</span> <span class="n">admin</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_spec_tasks.admin</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpecRunAdmin</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_spec_tasks.models.spec_run</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpecRun</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="k">class</span><span class="w"> </span><span class="nc">PayloadSpecRunAdmin</span><span class="p">(</span><span class="n">SpecRunAdmin</span><span class="p">):</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>    <span class="n">show_payloads</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="n">admin</span><span class="o">.</span><span class="n">site</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">SpecRun</span><span class="p">)</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="n">admin</span><span class="o">.</span><span class="n">site</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">SpecRun</span><span class="p">,</span> <span class="n">PayloadSpecRunAdmin</span><span class="p">)</span>
 </span></code></pre></div>
 <h2 id="reference">Reference<a class="headerlink" href="#reference" title="Permanent link">&para;</a></h2>
 <p>Every name on this page is in the <a href="../reference/">API reference</a>.</p>

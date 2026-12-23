@@ -1321,6 +1321,11 @@ so none is carried.</p>
 <p><code>actor</code> is required. <code>None</code> is the declared system run, which a spec admits or
 refuses by its own permissions; leaving it out is a <code>TypeError</code>, so an unauthenticated
 call cannot become a system run by omission.</p>
+<p>An <code>Impersonating</code> or an <code>ActingFor</code> is recorded person by person, in the row's
+<code>people</code>, and the worker looks everyone up again and dispatches the same shape. The
+run belongs to its first person, the one really acting: a subject reads it only through
+the binding's <code>can_read</code>. The project's impersonation policy is asked here and again
+in the worker.</p>
 <p>A <code>file</code> parameter takes the key of a file <code>default_storage</code> holds, at any depth,
 and the worker hands the Validator that file opened. The Validator does not run here.
 A stock one queries, needs the row it acts on, and its answer would not hold by the
@@ -1377,8 +1382,9 @@ time a worker ran.</p>
               <div class="doc-md-description">
                 <p>A <code>file</code> parameter is given something other than a storage key, or
 a key <code>default_storage</code> does not hold or refuses to look up; <code>actor</code> is a
-principal with no primary key (an anonymous user); or <code>params</code> or the carried
-values would change on their way through JSON.</p>
+principal with no primary key (an anonymous user), or names someone who is
+no saved row of <code>AUTH_USER_MODEL</code> in an <code>Impersonating</code> or an <code>ActingFor</code>;
+or <code>params</code> or the carried values would change on their way through JSON.</p>
               </div>
             </td>
           </tr>
@@ -1388,7 +1394,7 @@ values would change on their way through JSON.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p><code>actor</code> is deactivated.</p>
+                <p><code>actor</code> is deactivated, or anyone it names is.</p>
               </div>
             </td>
           </tr>
@@ -1418,7 +1424,8 @@ values would change on their way through JSON.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p><code>actor</code> fails the spec's class-level permissions, or its <code>build</code> refuses.</p>
+                <p><code>actor</code> fails the spec's class-level permissions, or its <code>build</code>
+refuses, or the impersonation policy or the spec's <code>allow_impersonation</code> does.</p>
               </div>
             </td>
           </tr>
@@ -1459,6 +1466,10 @@ binding would have refused: it presents a list of files, or the kernel's
 <p>The call's <code>params</code> and its presented output are as sensitive as the call itself, so
 the default reader is the run's owner. <code>binding.can_read(principal, run)</code> widens
 that. A principal that is deactivated is refused either way: it never acts.</p>
+<p>The owner of a run started for someone else is whoever started it: the subject of an
+impersonated run, and the later links of a chain, read it only through <code>can_read</code>.
+An <code>Impersonating</code> or an <code>ActingFor</code> passed as <code>principal</code> owns no run, so pass the
+one person who is reading, or let <code>can_read</code> judge it.</p>
 <p>A run that is not this principal's, an id nobody wrote, a malformed id and another
 binding's run all raise the same <code>NotPermitted</code> with the same message, so an id
 cannot be probed for whether it exists. A system run has no owner, so only
@@ -1601,7 +1612,10 @@ to <code>default_storage</code> by the worker.</p>
             <td>
               <div class="doc-md-description">
                 <p>Turns a row's <code>actor_pk</code> into the principal. Raises
-<code>PrincipalUnavailable</code> for anyone who may no longer act.</p>
+<code>PrincipalUnavailable</code> for anyone who may no longer act. Called once for a
+plain user, and once for each person of an <code>Impersonating</code> or an <code>ActingFor</code>.
+Answering nobody (<code>None</code>, an anonymous user, or anything with no <code>pk</code>) ends
+the run as unavailable. A system run never calls it.</p>
               </div>
             </td>
           </tr>
@@ -1672,7 +1686,9 @@ truncated.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p><code>(principal, run) -&gt; bool</code>, consulted beside the run's owner.</p>
+                <p><code>(principal, run) -&gt; bool</code>, consulted beside the run's owner. The
+owner is whoever started the run, so the subject of an impersonated run, and
+the later links of a chain, read it only if this says so.</p>
               </div>
             </td>
           </tr>
@@ -1697,7 +1713,8 @@ database: on any other it finds no row, and writes nothing.</p>
             <td>
               <div class="doc-md-description">
                 <p><code>(actor) -&gt; JSON mapping</code>, recorded on the row at enqueue and handed
-to the call context in both processes.</p>
+to the call context in both processes. <code>actor</code> is what <code>enqueue</code> was
+given, an <code>Impersonating</code> or an <code>ActingFor</code> included, and is not yet judged.</p>
               </div>
             </td>
           </tr>
@@ -1709,7 +1726,8 @@ to the call context in both processes.</p>
             <td>
               <div class="doc-md-description">
                 <p><code>(run, principal) -&gt; context manager</code> around <code>dispatch</code> and
-<code>present</code>.</p>
+<code>present</code>. <code>principal</code> is what <code>dispatch</code> is handed, an <code>Impersonating</code>
+or an <code>ActingFor</code> included, and is not yet judged again.</p>
               </div>
             </td>
           </tr>
@@ -2040,7 +2058,8 @@ any <code>@task</code> is, so <code>TASKS</code> needs one.</p>
 <p>Both backends call this. It returns nothing, and no retry policy of a queue's applies:
 whether a run may run again is read from the row, by the sweep.</p>
 <p>A message for a row that is not <code>PENDING</code> costs one query and runs nothing. Otherwise
-the row is claimed, the principal resolved, and the spec called through the kernel's
+the row is claimed, the principal resolved (everyone in the row's <code>people</code>, when it
+names several), and the spec called through the kernel's
 <code>dispatch</code> and <code>present</code>, so the worker re-checks everything enqueue checked and the
 Validator runs for the first time. The row ends in the state
 <a class="autorefs autorefs-internal" title="run_state_for" href="#django_spec_tasks.worker.run_state_for.run_state_for"><code>run_state_for</code></a> gives what was
@@ -2331,7 +2350,8 @@ skips the change permission, so an action that deleted would delete for a user w
 could not. <code>params</code>, <code>carried</code> and <code>output</code> hold what the call was given and what
 it returned, so they are hidden, and refused as URL lookups, since a count of results
 would answer a guess; a project that wants them in its admin sets <code>show_payloads</code> on a
-subclass. The <code>traceback</code> shows, because triage needs it.</p>
+subclass. The <code>traceback</code> shows, because triage needs it, and so does <code>people</code>, which
+holds keys as <code>actor_pk</code> does: without it an impersonated run reads as the actor's own.</p>
 
 
 
@@ -2382,9 +2402,12 @@ subclass. The <code>traceback</code> shows, because triage needs it.</p>
 
         <p>One call of a spec: what was asked, whose claim it is under, and how it ended.</p>
 <p>Every column is the call or the queue's bookkeeping about it, and none copies a
-declaration: <code>idempotent</code> and <code>atomic</code> are read from the registered spec. All
-of them land in the first migration, since a column added later is empty for every
-earlier run.</p>
+declaration: <code>idempotent</code> and <code>atomic</code> are read from the registered spec.</p>
+<p><code>actor_pk</code> is whoever started the run. <code>people</code> is null unless the run is for more
+than one person, and then holds a <code>(kind, id)</code> pair for each, in one of two shapes:
+<code>{"actor": pair, "subject": pair}</code> for an <code>Impersonating</code>, or <code>{"acting_for":
+[pair, ...]}</code> for an <code>ActingFor</code>, the one acting first. <code>actor_pk</code> is then the first
+person's key.</p>
 <p><code>output</code> and <code>refusal_detail</code> hold what a presenter and a refusal produced, so
 they encode through <code>DjangoJSONEncoder</code>: a refusal's messages may be lazy strings,
 and a spec with no presenter hands back its value as it is. <code>params</code> and <code>carried</code>
@@ -2520,9 +2543,9 @@ compares equal and hashes equal, and <code>run.state in TERMINAL_STATES</code> h
 
 
         <p>What a reader of a run is shown: how it went, and none of what it was asked.</p>
-<p><code>params</code>, <code>carried</code>, <code>traceback</code>, <code>actor_pk</code> and <code>refusal_class</code> are left
-out on purpose. The call's arguments are as sensitive as the call, a traceback names
-code, and the owner is who is asking.</p>
+<p><code>params</code>, <code>carried</code>, <code>traceback</code>, <code>actor_pk</code>, <code>people</code> and
+<code>refusal_class</code> are left out on purpose. The call's arguments are as sensitive as the call,
+a traceback names code, and the owner is who is asking.</p>
 
 
 

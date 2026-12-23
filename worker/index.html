@@ -386,6 +386,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The steps">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-run-for-more-than-one-person" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A run for more than one person
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -606,6 +623,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The steps">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-run-for-more-than-one-person" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A run for more than one person
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -745,8 +779,11 @@ returns no result: whether a run may run again is read from the row.</p>
 <li><strong>Claim.</strong> One conditional <code>UPDATE</code> to <code>RUNNING</code>, committed alone before anything runs. Losing it
    ends the call. Two copies of a message cannot both win, and a copy cannot run a row another
    attempt finished.</li>
-<li><strong>Resolve.</strong> <code>actor_pk</code> null means the principal is <code>None</code>, never <code>AnonymousUser</code>, and a spec gated
-   on a principal refuses it. Otherwise <code>binding.resolve_actor(actor_pk)</code>.</li>
+<li><strong>Resolve.</strong> <code>actor_pk</code> null means a system run: the principal is <code>None</code>, never <code>AnonymousUser</code>, and a
+   spec gated on a principal refuses it. Otherwise <code>binding.resolve_actor(actor_pk)</code>, or, when <code>people</code> is
+   set, one call for <a href="#a-run-for-more-than-one-person">each person in it</a>. An answer of <code>None</code>, an anonymous
+   user or anything with no <code>pk</code> ends the run <code>AUTHORIZATION_LAPSED</code>, with <code>refusal_class</code>
+   <code>PrincipalUnavailable</code>: a run enqueued for someone never runs as the system.</li>
 <li><strong>Run.</strong> <code>dispatch</code>, then <code>present</code>, inside <code>around_run</code>. Everything enqueue checked is checked again,
    and the Validator runs for the first time.</li>
 <li><strong>Record.</strong> A write conditioned on <code>(pk, state, attempts)</code>, then <code>on_finish</code>, in one transaction.</li>
@@ -761,6 +798,35 @@ by then ends a service spec's run <code>REFUSED</code> with <code>refusal_class<
 and a selector's <code>SUCCEEDED</code> with <code>kind="not_found"</code> and no output, as a selector finding nothing does. A <code>build</code>
 that refuses the actor ends it <code>AUTHORIZATION_LAPSED</code>, as any check does. At <code>enqueue</code> a scope that does
 not exist raises the kernel's <code>ContextRowNotFound</code>, and writes no row.</p>
+<h3 id="a-run-for-more-than-one-person">A run for more than one person<a class="headerlink" href="#a-run-for-more-than-one-person" title="Permanent link">&para;</a></h3>
+<p>A row whose <code>people</code> is set was enqueued with an <code>Impersonating</code> or an <code>ActingFor</code>. The worker resolves each
+person through <code>binding.resolve_actor</code>, with their key as a string, and hands <code>dispatch</code> the same shape, so
+an impersonated run runs as the subject and <code>impersonator</code> is the actor. Nothing is trusted from the enqueue:</p>
+<table>
+<thead>
+<tr>
+<th>By the time it runs</th>
+<th>The run ends</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the impersonation policy, or a permission check asked of the subject or of any link, refuses</td>
+<td><code>AUTHORIZATION_LAPSED</code></td>
+</tr>
+<tr>
+<td>any one person is deleted or deactivated, or <code>resolve_actor</code> answers <code>None</code> or an anonymous user for them</td>
+<td><code>AUTHORIZATION_LAPSED</code>, with <code>refusal_class</code> <code>PrincipalUnavailable</code></td>
+</tr>
+<tr>
+<td><code>people</code> holds anything <code>enqueue</code> does not write, other than a JSON <code>null</code></td>
+<td><code>FAILED</code></td>
+</tr>
+</tbody>
+</table>
+<p>It never falls back to running as <code>actor_pk</code>, nor as the people who remain. A row with <code>people</code> null, which is
+every row from before the column, runs as its <code>actor_pk</code>. A JSON <code>null</code> there loads as the same <code>None</code>, so such
+a row runs by <code>actor_pk</code> too.</p>
 <h2 id="the-transaction">The transaction<a class="headerlink" href="#the-transaction" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -814,7 +880,7 @@ binding's <code>lease</code> is sized to its longest run.</p>
 <tr>
 <td><code>PrincipalUnavailable</code></td>
 <td><code>AUTHORIZATION_LAPSED</code></td>
-<td>deleted, malformed or deactivated in the window</td>
+<td>deleted, malformed or deactivated in the window, or <code>resolve_actor</code> answered nobody</td>
 </tr>
 <tr>
 <td><code>InvalidArguments</code></td>
@@ -954,9 +1020,11 @@ under <code>atomic=True</code> an alias's write waits for the service's and fail
 <p>Progress increases within one dispatch. A claim clears both columns, so an idempotent spec run again
 starts from nothing rather than from what the attempt before it reported.</p>
 <h2 id="the-seams">The seams<a class="headerlink" href="#the-seams" title="Permanent link">&para;</a></h2>
-<p><code>around_run(run, principal)</code> is entered before <code>dispatch</code> and left after <code>present</code>, and is handed what the
+<p><code>around_run(run, principal)</code> is handed what <code>dispatch</code> is, so for a run for several people that is the
+<code>Impersonating</code> or the <code>ActingFor</code>. It is entered before <code>dispatch</code> and left after <code>present</code>, and is handed what the
 call raises. It may not swallow it: with no result to record, a run whose seam swallowed its exception ends
-<code>FAILED</code> rather than <code>SUCCEEDED</code> with nothing to show.</p>
+<code>FAILED</code> rather than <code>SUCCEEDED</code> with nothing to show. Being entered first, it runs before the policy and
+the permission checks are asked again: do nothing there on a subject's behalf.</p>
 <p><code>on_finish(run)</code> runs inside the terminal transaction and reads the row as a reader would. Raising from it is
 a bug in the project: the terminal write rolls back with it, and the exception reaches the worker. The row
 stays <code>RUNNING</code>, and the sweep's own ending calls the same hook, so a hook that always raises keeps the row
